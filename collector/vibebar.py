@@ -47,7 +47,9 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "render": {
         "max_width": 240,
         "percent_mode": "remaining",
-        "gauge_width": 7,
+        "gauge_width": 0,
+        "meter_style": "stepped",
+        "meter_segments": 7,
     },
 }
 
@@ -580,41 +582,41 @@ def gauge(fill: float | None, remaining: float | None, width: int = 7) -> str:
     return "".join(parts)
 
 
-def render_bar_mtmr(
-    status: dict[str, Any],
-    spec: str,
-    percent_mode: str = "remaining",
-    gauge_width: int = 7,
-    max_width: int = 240,
-) -> str:
+def window_values(status: dict[str, Any], spec: str) -> tuple[str | None, Any]:
+    """(display label, used percent) for a widget spec, or (None, None)."""
     agent, _, wanted = spec.partition(":")
     wanted = wanted or agent
-    used: Any = None
-    label: str | None = None
 
     if agent == "oc":
         opencode = status.get("opencode") or {}
         if opencode.get("state") != "ok":
-            return f"{wanted} —"[:max_width]
+            return None, None
         for name, meter in (opencode.get("windows") or {}).items():
             display_label = OPENCODE_LABELS.get(name, name)
             if wanted in (name, display_label):
-                used = meter.get("percent")
-                label = display_label
-                break
+                return display_label, meter.get("percent")
     elif agent == "cx":
         codex = status.get("codex") or {}
         if codex.get("state") != "ok":
-            return f"{wanted} —"[:max_width]
+            return None, None
         for window in codex.get("windows") or []:
             display_label = window.get("window") or window.get("name")
             if wanted in (window.get("name"), display_label):
-                used = window.get("used_percent")
-                label = display_label
-                break
+                return display_label, window.get("used_percent")
+    return None, None
 
+
+def render_bar_mtmr(
+    status: dict[str, Any],
+    spec: str,
+    percent_mode: str = "remaining",
+    gauge_width: int = 0,
+    max_width: int = 240,
+) -> str:
+    label, used = window_values(status, spec)
     if label is None:
-        return f"{wanted} —"[:max_width]
+        agent, _, wanted = spec.partition(":")
+        return f"{wanted or agent} —"[:max_width]
 
     shown = display_value(used, percent_mode)
     remaining = display_value(used, "remaining")

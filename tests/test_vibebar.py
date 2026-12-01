@@ -88,11 +88,11 @@ class RenderTests(unittest.TestCase):
         status = vibebar.collect_status(vibebar.DEFAULT_CONFIG, demo=True)
         # Seven cells of background-coloured spaces: six filled, one track.
         self.assertEqual(
-            vibebar.render_bar_mtmr(status, "oc:5h"),
+            vibebar.render_bar_mtmr(status, "oc:5h", gauge_width=7),
             "5h \x1b[107m      \x1b[100m \x1b[0m 88%",
         )
         self.assertEqual(
-            vibebar.render_bar_mtmr(status, "cx:7d"),
+            vibebar.render_bar_mtmr(status, "cx:7d", gauge_width=7),
             "7d \x1b[107m     \x1b[100m  \x1b[0m 77%",
         )
 
@@ -115,7 +115,7 @@ class RenderTests(unittest.TestCase):
 
     def test_gauge_turns_red_even_in_used_mode(self) -> None:
         status = vibebar.collect_status(vibebar.DEFAULT_CONFIG, demo=True)
-        line = vibebar.render_bar_mtmr(status, "cx:5h", percent_mode="used")
+        line = vibebar.render_bar_mtmr(status, "cx:5h", percent_mode="used", gauge_width=7)
         # The number is 81% used, but only 19% is left, so the scale is red.
         self.assertEqual(line, "5h \x1b[41m     \x1b[100m  \x1b[0m 81%")
 

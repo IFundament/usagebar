@@ -36,10 +36,12 @@ class PresetTests(unittest.TestCase):
             names.add(inline.split("widgets/")[1].split(".txt")[0])
         self.assertEqual(names, {"oc-5h", "oc-7d", "oc-30d", "cx-5h", "cx-7d"})
 
-    def test_widgets_are_narrow_enough_for_the_number(self) -> None:
-        # Wide widgets wasted space, but too narrow cut the percentage off.
+    def test_widgets_have_room_for_meter_and_number(self) -> None:
+        # The meter image (47pt) sits before the title, so the widget must fit
+        # both without clipping the percentage.
         for item in self.shell:
-            self.assertLessEqual(item["width"], 106)
+            self.assertGreaterEqual(item["width"], 100)
+            self.assertLessEqual(item["width"], 130)
 
     def test_agent_icons_are_real_logos(self) -> None:
         self.assertEqual(len(self.icons), 2)

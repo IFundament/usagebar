@@ -10,10 +10,12 @@ once, nothing else.
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import platform
 import re
+import struct
 import subprocess
 import sys
 from pathlib import Path
@@ -120,6 +122,22 @@ def check_mtmr(report: Report) -> None:
         report.ok(f"MTMR is running (pid {process.stdout.strip().splitlines()[0]})")
     else:
         report.warn("MTMR is not running", "open -a MTMR")
+
+    version = run("defaults", "read",
+                  str(app / "Contents" / "Info.plist"), "CFBundleShortVersionString")
+    if version and version.returncode == 0:
+        text = version.stdout.strip()
+        numbers = re.findall(r"\d+", text)[:2]
+        major, minor = (int(n) for n in (numbers + ["0", "0"])[:2])
+        # The meter is a PNG handed over as script JSON; that arrived in 2026's
+        # 0.28, so anything older would print the raw JSON on the bar.
+        if (major, minor) >= (0, 28):
+            report.ok(f"MTMR {text} understands the script JSON output")
+        else:
+            report.bad(
+                f"MTMR {text} predates the script JSON output (needs 0.28+)",
+                "brew upgrade --cask mtmr",
+            )
 
     if not ITEMS.is_file():
         report.bad(f"preset is missing: {ITEMS}", PID_FILE_HINT)
@@ -320,20 +338,37 @@ def check_widgets(report: Report) -> None:
         if not content.strip():
             report.warn(f"{path.name} is empty — the window may be unavailable")
             continue
-        if "%" not in content:
-            report.warn(f"{path.name} has no percentage: {content.strip()!r}")
+
+        title, note = content.strip(), ""
+        if title.startswith("{"):
+            try:
+                payload = json.loads(title)
+                title = str(payload.get("title") or "")
+                encoded = (payload.get("image") or {}).get("base64")
+                if encoded:
+                    png = base64.b64decode(encoded)
+                    if png[:8] == b"\x89PNG\r\n\x1a\n":
+                        width, height = struct.unpack(">II", png[16:24])
+                        note = f", meter {width}x{height}"
+                    else:
+                        report.warn(f"{path.name} image is not a PNG")
+            except (ValueError, KeyError) as exc:
+                report.bad(f"{path.name} payload does not parse: {exc}")
+                continue
+
+        if "%" not in title:
+            report.warn(f"{path.name} has no percentage: {title!r}")
             continue
 
         age = age_text(now - path.stat().st_mtime)
-        colour = "coloured" if "\033[" in content else "plain"
         if now - path.stat().st_mtime > 600:
             report.warn(
-                f"{path.name} is stale ({age} old), {colour}: {content.strip()!r}",
+                f"{path.name} is stale ({age} old): {title}{note}",
                 "the daemon may be stuck: launchctl kickstart -k "
                 f"gui/{current_uid()}/{LABEL}",
             )
         else:
-            report.ok(f"{path.name} ({colour}, updated {age} ago): {content.strip()!r}")
+            report.ok(f"{path.name} (updated {age} ago): {title}{note}")
 
     legacy = WIDGETS / "activity.txt"
     if legacy.exists():
