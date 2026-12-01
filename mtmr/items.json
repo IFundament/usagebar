@@ -22,23 +22,9 @@
     ]
   },
   {
-    "type": "staticButton",
-    "align": "left",
-    "width": 20,
-    "bordered": false,
-    "title": "5h",
-    "actions": [
-      {
-        "trigger": "singleTap",
-        "action": "openUrl",
-        "url": "file://__HOME__/.vibebar/status.html"
-      }
-    ]
-  },
-  {
     "type": "shellScriptTitledButton",
     "align": "left",
-    "width": 84,
+    "width": 118,
     "bordered": false,
     "refreshInterval": 5,
     "source": {
@@ -53,23 +39,9 @@
     ]
   },
   {
-    "type": "staticButton",
-    "align": "left",
-    "width": 20,
-    "bordered": false,
-    "title": "7d",
-    "actions": [
-      {
-        "trigger": "singleTap",
-        "action": "openUrl",
-        "url": "file://__HOME__/.vibebar/status.html"
-      }
-    ]
-  },
-  {
     "type": "shellScriptTitledButton",
     "align": "left",
-    "width": 84,
+    "width": 118,
     "bordered": false,
     "refreshInterval": 5,
     "source": {
@@ -84,23 +56,9 @@
     ]
   },
   {
-    "type": "staticButton",
-    "align": "left",
-    "width": 28,
-    "bordered": false,
-    "title": "30d",
-    "actions": [
-      {
-        "trigger": "singleTap",
-        "action": "openUrl",
-        "url": "file://__HOME__/.vibebar/status.html"
-      }
-    ]
-  },
-  {
     "type": "shellScriptTitledButton",
     "align": "left",
-    "width": 84,
+    "width": 126,
     "bordered": false,
     "refreshInterval": 5,
     "source": {
@@ -132,23 +90,9 @@
     ]
   },
   {
-    "type": "staticButton",
-    "align": "right",
-    "width": 20,
-    "bordered": false,
-    "title": "5h",
-    "actions": [
-      {
-        "trigger": "singleTap",
-        "action": "openUrl",
-        "url": "file://__HOME__/.vibebar/status.html"
-      }
-    ]
-  },
-  {
     "type": "shellScriptTitledButton",
     "align": "right",
-    "width": 84,
+    "width": 118,
     "bordered": false,
     "refreshInterval": 5,
     "source": {
@@ -163,23 +107,9 @@
     ]
   },
   {
-    "type": "staticButton",
-    "align": "right",
-    "width": 20,
-    "bordered": false,
-    "title": "7d",
-    "actions": [
-      {
-        "trigger": "singleTap",
-        "action": "openUrl",
-        "url": "file://__HOME__/.vibebar/status.html"
-      }
-    ]
-  },
-  {
     "type": "shellScriptTitledButton",
     "align": "right",
-    "width": 84,
+    "width": 118,
     "bordered": false,
     "refreshInterval": 5,
     "source": {

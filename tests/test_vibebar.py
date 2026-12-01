@@ -184,6 +184,64 @@ class RenderTests(unittest.TestCase):
         self.assertTrue(vibebar.render_mtmr(status).startswith("⛔ "))
 
 
+class ResetTests(unittest.TestCase):
+    def test_window_expiry(self) -> None:
+        self.assertTrue(vibebar.window_expired("2020-01-01T00:00:00Z"))
+        self.assertTrue(vibebar.window_expired(1))
+        self.assertFalse(vibebar.window_expired("2099-01-01T00:00:00Z"))
+        self.assertFalse(vibebar.window_expired(4102444800))
+        self.assertFalse(vibebar.window_expired(None))
+        self.assertFalse(vibebar.window_expired("nonsense"))
+
+    def test_codex_snapshot_older_than_its_reset_reads_as_unused(self) -> None:
+        # Codex writes a snapshot only while it runs, so after a reset the last
+        # one still says 100% used; that described the previous window.
+        line = {
+            "timestamp": "2026-01-01T00:00:00Z",
+            "type": "event_msg",
+            "payload": {
+                "rate_limits": {
+                    "primary": {"used_percent": 100, "window_minutes": 300, "resets_at": 1},
+                    "secondary": {
+                        "used_percent": 50,
+                        "window_minutes": 10080,
+                        "resets_at": 4102444800,
+                    },
+                    "rate_limit_reached_type": "primary",
+                }
+            },
+        }
+        path = Path(tempfile.mkdtemp()) / "rollout-test.jsonl"
+        path.write_text(json.dumps(line) + "\n", encoding="utf-8")
+
+        snapshot = vibebar.parse_rollout(path)
+        primary, secondary = snapshot.windows
+        self.assertEqual(primary["used_percent"], 0)
+        self.assertTrue(primary["stale_reset"])
+        self.assertIsNone(primary["resets_at"])
+        self.assertEqual(secondary["used_percent"], 50)
+        self.assertNotIn("stale_reset", secondary)
+        # An alert recorded before the reset no longer applies.
+        self.assertIsNone(snapshot.reached)
+
+    def test_live_snapshot_is_untouched(self) -> None:
+        line = {
+            "type": "event_msg",
+            "payload": {
+                "rate_limits": {
+                    "primary": {"used_percent": 40, "window_minutes": 300, "resets_at": 4102444800},
+                    "secondary": {"used_percent": 10, "window_minutes": 10080, "resets_at": 4102444800},
+                }
+            },
+        }
+        path = Path(tempfile.mkdtemp()) / "rollout-test.jsonl"
+        path.write_text(json.dumps(line) + "\n", encoding="utf-8")
+
+        snapshot = vibebar.parse_rollout(path)
+        self.assertEqual([w["used_percent"] for w in snapshot.windows], [40, 10])
+        self.assertFalse(any(w.get("stale_reset") for w in snapshot.windows))
+
+
 class ConfigTests(unittest.TestCase):
     def test_deep_merge_keeps_defaults(self) -> None:
         merged = vibebar.deep_merge(

@@ -32,7 +32,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "collector"))
 
 import vibebar  # noqa: E402
-import meter  # noqa: E402
 
 WIDGET_SPECS = ["oc:5h", "oc:7d", "oc:30d", "cx:5h", "cx:7d"]
 DEFAULT_WIDGETS = Path.home() / ".vibebar" / "widgets"
@@ -334,21 +333,12 @@ def status_page(status: dict) -> str:
 
 def render(status: dict, cfg: dict, widgets: Path, status_file: Path, page: Path) -> None:
     percent_mode = str(cfg["render"].get("percent_mode", "remaining"))
-    meter_style = str(cfg["render"].get("meter_style", "continuous"))
-    segments = int(cfg["render"].get("meter_segments", 7))
+    gauge_width = int(cfg["render"].get("gauge_width", 12))
     max_width = int(cfg["render"].get("max_width", 240))
 
     for spec in WIDGET_SPECS:
-        label, used = vibebar.window_values(status, spec)
-        if label is None:
-            title, remaining = "—", None
-        else:
-            # The stack keeps 1pt between items, so a trailing non-breaking
-            # space is what separates one window group from the next.
-            title = vibebar.display_percent(used, percent_mode) + "\u00a0"
-            remaining = vibebar.display_value(used, "remaining")
-        payload = meter.widget_payload(title, remaining, meter_style, segments)
-        write_atomic(widgets / f"{spec.replace(':', '-')}.txt", payload + "\n")
+        line = vibebar.render_bar_mtmr(status, spec, percent_mode, gauge_width, max_width)
+        write_atomic(widgets / f"{spec.replace(':', '-')}.txt", line + "\n")
 
     combined = vibebar.render_mtmr(status, max_width, percent_mode)
     write_atomic(widgets / "all.txt", combined + "\n")

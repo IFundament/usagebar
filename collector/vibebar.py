@@ -47,9 +47,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "render": {
         "max_width": 240,
         "percent_mode": "remaining",
-        "gauge_width": 0,
-        "meter_style": "continuous",
-        "meter_segments": 7,
+        "gauge_width": 12,
     },
 }
 
@@ -189,6 +187,33 @@ def write_usage_cache(path: Path, result: dict[str, Any]) -> None:
         pass
 
 
+def parse_moment(value: Any) -> datetime | None:
+    """Epoch seconds or an ISO-8601 string as an aware datetime."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        try:
+            return datetime.fromtimestamp(float(value), timezone.utc)
+        except (OverflowError, OSError, ValueError):
+            return None
+    if isinstance(value, str):
+        text = value.strip()
+        if not text:
+            return None
+        try:
+            moment = datetime.fromisoformat(text.replace("Z", "+00:00"))
+        except ValueError:
+            return None
+        return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+    return None
+
+
+def window_expired(value: Any) -> bool:
+    """True when a window's reset moment is already in the past."""
+    moment = parse_moment(value)
+    return moment is not None and moment <= datetime.now(timezone.utc)
+
+
 def collect_opencode(cfg: dict[str, Any], demo: bool = False) -> dict[str, Any]:
     if demo:
         return {
@@ -237,11 +262,19 @@ def collect_opencode(cfg: dict[str, Any], demo: bool = False) -> dict[str, Any]:
     for name in ("rolling", "weekly", "monthly"):
         meter = usage.get(name)
         if isinstance(meter, dict):
-            windows[name] = {
+            entry = {
                 "percent": num(meter.get("percent")),
                 "status": meter.get("status") or "ok",
                 "resets_at": meter.get("resetsAt"),
             }
+            if window_expired(entry["resets_at"]):
+                # The API answered from a snapshot older than its own reset:
+                # the percentage describes the window that just ended.
+                entry["percent"] = 0
+                entry["status"] = "ok"
+                entry["resets_at"] = None
+                entry["stale_reset"] = True
+            windows[name] = entry
     result = {"state": "ok", "windows": windows}
     if cache_ttl > 0:
         write_usage_cache(cache_path, result)
@@ -311,24 +344,35 @@ def parse_rollout(path: Path, max_bytes: int = 1_000_000) -> CodexSnapshot:
                     resets_in = window.get("resets_in_seconds")
                     if resets_in is None and isinstance(resets_at, (int, float)):
                         resets_in = int(resets_at - time.time())
-                    windows.append(
-                        {
-                            "name": name,
-                            "used_percent": num(window.get("used_percent")),
-                            "window_minutes": window.get("window_minutes"),
-                            "window": window_label(window.get("window_minutes")),
-                            "resets_at": resets_at,
-                            "resets_in_seconds": resets_in,
-                        }
-                    )
+                    entry = {
+                        "name": name,
+                        "used_percent": num(window.get("used_percent")),
+                        "window_minutes": window.get("window_minutes"),
+                        "window": window_label(window.get("window_minutes")),
+                        "resets_at": resets_at,
+                        "resets_in_seconds": resets_in,
+                    }
+                    if window_expired(resets_at):
+                        # Codex only writes a snapshot while it runs, so the
+                        # last one can describe a window that has since reset.
+                        entry["used_percent"] = 0
+                        entry["resets_at"] = None
+                        entry["resets_in_seconds"] = None
+                        entry["stale_reset"] = True
+                    windows.append(entry)
             if windows:
                 snapshot.windows = windows
                 if limits.get("plan_type"):
                     snapshot.plan = limits.get("plan_type")
                 if limits.get("limit_id"):
                     snapshot.limit_id = limits.get("limit_id")
-                if limits.get("rate_limit_reached_type"):
-                    snapshot.reached = limits.get("rate_limit_reached_type")
+                # An alert recorded before a reset no longer applies.
+                reached = limits.get("rate_limit_reached_type")
+                stale = {w["name"] for w in windows if w.get("stale_reset")}
+                if reached and str(reached) in stale:
+                    reached = None
+                if reached:
+                    snapshot.reached = reached
                 if isinstance(limits.get("credits"), dict):
                     snapshot.credits = limits.get("credits")
 

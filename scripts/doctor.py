@@ -126,18 +126,7 @@ def check_mtmr(report: Report) -> None:
     version = run("defaults", "read",
                   str(app / "Contents" / "Info.plist"), "CFBundleShortVersionString")
     if version and version.returncode == 0:
-        text = version.stdout.strip()
-        numbers = re.findall(r"\d+", text)[:2]
-        major, minor = (int(n) for n in (numbers + ["0", "0"])[:2])
-        # The meter is a PNG handed over as script JSON; that arrived in 2026's
-        # 0.28, so anything older would print the raw JSON on the bar.
-        if (major, minor) >= (0, 28):
-            report.ok(f"MTMR {text} understands the script JSON output")
-        else:
-            report.bad(
-                f"MTMR {text} predates the script JSON output (needs 0.28+)",
-                "brew upgrade --cask mtmr",
-            )
+        report.ok(f"MTMR {version.stdout.strip()}")
 
     if not ITEMS.is_file():
         report.bad(f"preset is missing: {ITEMS}", PID_FILE_HINT)
@@ -339,7 +328,9 @@ def check_widgets(report: Report) -> None:
             report.warn(f"{path.name} is empty — the window may be unavailable")
             continue
 
-        title, note = content.strip(), ""
+        # The gauge is drawn with ANSI backgrounds; show the text only.
+        title = re.sub(r"\x1b\[[0-9;]*m", "", content).strip()
+        note = ""
         if title.startswith("{"):
             try:
                 payload = json.loads(title)
