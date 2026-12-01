@@ -47,7 +47,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "render": {
         "max_width": 240,
         "percent_mode": "remaining",
-        "widget_style": "gauge",
+        "widget_style": "ring",
         "gauge_width": 12,
     },
 }

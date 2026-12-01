@@ -32,6 +32,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "collector"))
 
 import vibebar  # noqa: E402
+import ring  # noqa: E402
 
 WIDGET_SPECS = ["oc:5h", "oc:7d", "oc:30d", "cx:5h", "cx:7d"]
 DEFAULT_WIDGETS = Path.home() / ".vibebar" / "widgets"
@@ -333,12 +334,22 @@ def status_page(status: dict) -> str:
 
 def render(status: dict, cfg: dict, widgets: Path, status_file: Path, page: Path) -> None:
     percent_mode = str(cfg["render"].get("percent_mode", "remaining"))
-    widget_style = str(cfg["render"].get("widget_style", "gauge"))
+    widget_style = str(cfg["render"].get("widget_style", "ring"))
     gauge_width = int(cfg["render"].get("gauge_width", 12))
     max_width = int(cfg["render"].get("max_width", 240))
 
     for spec in WIDGET_SPECS:
-        if widget_style == "pill":
+        if widget_style == "ring":
+            label, used = vibebar.window_values(status, spec)
+            if label is None:
+                title, remaining = "—", None
+            else:
+                # The ring sits between the label and the percentage, so the
+                # title is only the number; the nbsp separates window groups.
+                title = vibebar.display_percent(used, percent_mode) + "\u00a0"
+                remaining = vibebar.display_value(used, "remaining")
+            line = ring.widget_payload(title, remaining)
+        elif widget_style == "pill":
             line = vibebar.render_pill_mtmr(status, spec, percent_mode, max_width)
         else:
             line = vibebar.render_bar_mtmr(

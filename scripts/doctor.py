@@ -139,7 +139,8 @@ def check_mtmr(report: Report) -> None:
         return
 
     shell = [item for item in items if item.get("type") == "shellScriptTitledButton"]
-    icons = [item for item in items if item.get("type") == "staticButton"]
+    icons = [item for item in items
+             if item.get("type") == "staticButton" and item.get("image")]
     names = set()
     for item in shell:
         inline = (item.get("source") or {}).get("inline", "")
@@ -340,7 +341,7 @@ def check_widgets(report: Report) -> None:
                     png = base64.b64decode(encoded)
                     if png[:8] == b"\x89PNG\r\n\x1a\n":
                         width, height = struct.unpack(">II", png[16:24])
-                        note = f", meter {width}x{height}"
+                        note = f", image {width}x{height}"
                     else:
                         report.warn(f"{path.name} image is not a PNG")
             except (ValueError, KeyError) as exc:
