@@ -121,8 +121,8 @@ launchd не видит переменные из профиля шелла.
 
 ```bash
 brew install --cask mtmr
-git clone <repo> ~/dev/vibebar
-cd ~/dev/vibebar
+git clone git@github.com:IFundament/usagebar.git ~/dev/usagebar
+cd ~/dev/usagebar
 ./scripts/install-mac.sh
 ```
 
@@ -153,6 +153,36 @@ launchctl kickstart -k gui/$(id -u)/local.vibebar.daemon
 ./scripts/install-mac.sh --uninstall
 ```
 
+## Проверка на Mac
+
+Одна команда проверяет всю цепочку и говорит, что чинить:
+
+```bash
+python3 scripts/doctor.py
+```
+
+Она смотрит: версию python, ключ и права на `config.json`, живой ли
+launchd-агент, свежие ли файлы `~/.vibebar/widgets/*.txt`, обновилась ли
+`status.html`, все ли 5 полос и 2 иконки в пресете MTMR, нет ли ошибок в
+`daemon.err`. Код выхода 1, если что-то сломано.
+
+Если нужно по шагам:
+
+| Что | Команда | Ожидаемо |
+|---|---|---|
+| Коллектор живой | `python3 collector/vibebar.py --mtmr` | `OC 5h …% · CX 5h …%` |
+| Демон запущен | `launchctl print gui/$(id -u)/local.vibebar.daemon` | `state = running` |
+| Виджеты пишутся | `ls -l ~/.vibebar/widgets` | mtime свежий, < 1 мин |
+| Логи | `tail -5 ~/.vibebar/daemon.err` | пусто |
+| Пресет | `python3 -m json.tool ~/Library/Application\ Support/MTMR/items.json` | валидный JSON |
+
+Если полосы на панели не появились, при чём тут именно MTMR:
+
+1. MTMR → **Customize Touch Bar…** — виджеты должны быть в списке, их надо
+   перетащить в панель.
+2. Accessibility для MTMR включён, иначе MTMR не может рисовать в Touch Bar.
+3. В самом MTMR нажать **Refresh** после установки пресета.
+
 ## Структура
 
 ```
@@ -161,6 +191,7 @@ daemon/vibebar_daemon.py    адаптивный демон и HTML-страни
 tests/                      unittest + фикстура Codex-лога
 mtmr/items.json             пресет MTMR (5 полос + 2 иконки)
 scripts/install-mac.sh      установка на Mac (MTMR + launchd)
+scripts/doctor.py           диагностика установки одной командой
 config.example.json         пример конфига
 ```
 
