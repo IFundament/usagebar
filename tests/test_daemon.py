@@ -149,20 +149,22 @@ class RenderTests(unittest.TestCase):
         widgets = directory / "widgets"
         status_file = directory / "status.json"
         page = directory / "status.html"
-        cfg = {"render": {"percent_mode": "remaining", "gauge_width": 12, "max_width": 240}}
+        cfg = {"render": {"percent_mode": "remaining", "widget_style": "pill", "max_width": 240}}
         daemon.render(status, cfg, widgets, status_file, page)
         return widgets, status_file, page
 
     def test_widget_files_and_colours(self) -> None:
         widgets, status_file, page = self.render(STATUS)
 
+        # 88% left: neutral grey pill, white ink.
         self.assertEqual(
             (widgets / "oc-5h.txt").read_text(encoding="utf-8"),
-            "5h \x1b[107m" + " " * 10 + "\x1b[100m" + " " * 2 + "\x1b[0m 88%\n",
+            "\x1b[100m\x1b[97m5h 88%\x1b[0m\n",
         )
+        # 19% left: red pill, white ink.
         self.assertEqual(
             (widgets / "cx-5h.txt").read_text(encoding="utf-8"),
-            "5h \x1b[41m" + " " * 2 + "\x1b[100m" + " " * 10 + "\x1b[0m 19%\n",
+            "\x1b[41m\x1b[97m5h 19%\x1b[0m\n",
         )
         self.assertFalse((widgets / "activity.txt").exists())
         self.assertTrue(json.loads(status_file.read_text(encoding="utf-8"))["opencode"])

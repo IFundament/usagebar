@@ -24,7 +24,7 @@
   {
     "type": "shellScriptTitledButton",
     "align": "left",
-    "width": 118,
+    "width": 84,
     "bordered": false,
     "refreshInterval": 5,
     "source": {
@@ -41,7 +41,7 @@
   {
     "type": "shellScriptTitledButton",
     "align": "left",
-    "width": 118,
+    "width": 84,
     "bordered": false,
     "refreshInterval": 5,
     "source": {
@@ -58,7 +58,7 @@
   {
     "type": "shellScriptTitledButton",
     "align": "left",
-    "width": 126,
+    "width": 92,
     "bordered": false,
     "refreshInterval": 5,
     "source": {
@@ -92,7 +92,7 @@
   {
     "type": "shellScriptTitledButton",
     "align": "right",
-    "width": 118,
+    "width": 84,
     "bordered": false,
     "refreshInterval": 5,
     "source": {
@@ -109,7 +109,7 @@
   {
     "type": "shellScriptTitledButton",
     "align": "right",
-    "width": 118,
+    "width": 84,
     "bordered": false,
     "refreshInterval": 5,
     "source": {

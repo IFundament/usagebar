@@ -333,11 +333,17 @@ def status_page(status: dict) -> str:
 
 def render(status: dict, cfg: dict, widgets: Path, status_file: Path, page: Path) -> None:
     percent_mode = str(cfg["render"].get("percent_mode", "remaining"))
+    widget_style = str(cfg["render"].get("widget_style", "pill"))
     gauge_width = int(cfg["render"].get("gauge_width", 12))
     max_width = int(cfg["render"].get("max_width", 240))
 
     for spec in WIDGET_SPECS:
-        line = vibebar.render_bar_mtmr(status, spec, percent_mode, gauge_width, max_width)
+        if widget_style == "pill":
+            line = vibebar.render_pill_mtmr(status, spec, percent_mode, max_width)
+        else:
+            line = vibebar.render_bar_mtmr(
+                status, spec, percent_mode, gauge_width, max_width
+            )
         write_atomic(widgets / f"{spec.replace(':', '-')}.txt", line + "\n")
 
     combined = vibebar.render_mtmr(status, max_width, percent_mode)

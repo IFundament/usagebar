@@ -47,6 +47,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "render": {
         "max_width": 240,
         "percent_mode": "remaining",
+        "widget_style": "pill",
         "gauge_width": 12,
     },
 }
@@ -648,6 +649,37 @@ def window_values(status: dict[str, Any], spec: str) -> tuple[str | None, Any]:
             if wanted in (window.get("name"), display_label):
                 return display_label, window.get("used_percent")
     return None, None
+
+
+def pill_style(remaining: float | None) -> tuple[str, str]:
+    """(background, foreground) for the status pill.
+
+    MTMR takes the background of the first attributed run and paints the whole
+    rounded bezel with it, so the pill is free: no gauge, no width cost.
+    """
+    if remaining is None:
+        return "", ""
+    if remaining < 20:
+        return "\x1b[41m", "\x1b[97m"  # red bezel, white ink
+    if remaining < 50:
+        return "\x1b[103m", "\x1b[30m"  # soft yellow bezel, black ink
+    return "\x1b[100m", "\x1b[97m"  # #565656 bezel, white ink
+
+
+def render_pill_mtmr(
+    status: dict[str, Any],
+    spec: str,
+    percent_mode: str = "remaining",
+    max_width: int = 240,
+) -> str:
+    label, used = window_values(status, spec)
+    if label is None:
+        agent, _, wanted = spec.partition(":")
+        return f"{wanted or agent} —"
+    remaining = display_value(used, "remaining")
+    percent = display_percent(used, percent_mode)
+    background, ink = pill_style(remaining)
+    return f"{background}{ink}{label} {percent}{ANSI_RESET}"
 
 
 def render_bar_mtmr(
