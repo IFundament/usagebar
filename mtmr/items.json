@@ -4,7 +4,7 @@
     "align": "left",
     "width": 120,
     "bordered": false,
-    "refreshInterval": 15,
+    "refreshInterval": 300,
     "commandPath": "/usr/bin/python3",
     "shellArguments": [
       "__VIBEBAR__/collector/vibebar.py",
@@ -24,7 +24,7 @@
     "align": "left",
     "width": 120,
     "bordered": false,
-    "refreshInterval": 15,
+    "refreshInterval": 300,
     "commandPath": "/usr/bin/python3",
     "shellArguments": [
       "__VIBEBAR__/collector/vibebar.py",
@@ -44,7 +44,7 @@
     "align": "left",
     "width": 125,
     "bordered": false,
-    "refreshInterval": 15,
+    "refreshInterval": 300,
     "commandPath": "/usr/bin/python3",
     "shellArguments": [
       "__VIBEBAR__/collector/vibebar.py",
@@ -65,7 +65,7 @@
     "align": "right",
     "width": 120,
     "bordered": false,
-    "refreshInterval": 15,
+    "refreshInterval": 300,
     "commandPath": "/usr/bin/python3",
     "shellArguments": [
       "__VIBEBAR__/collector/vibebar.py",
@@ -85,7 +85,7 @@
     "align": "right",
     "width": 120,
     "bordered": false,
-    "refreshInterval": 15,
+    "refreshInterval": 300,
     "commandPath": "/usr/bin/python3",
     "shellArguments": [
       "__VIBEBAR__/collector/vibebar.py",
