@@ -1,102 +1,103 @@
 [
   {
-    "type": "shellStream",
+    "type": "shellScriptTitledButton",
     "align": "left",
-    "width": 120,
+    "width": 110,
     "bordered": false,
-    "refreshInterval": 300,
-    "commandPath": "/usr/bin/python3",
-    "shellArguments": [
-      "__VIBEBAR__/collector/vibebar.py",
-      "--mtmr",
-      "oc:5h"
-    ],
+    "refreshInterval": 5,
+    "source": {
+      "inline": "f=\"$HOME/.vibebar/widgets/oc-5h.txt\"; [ -f \"$f\" ] && cat \"$f\" || echo \"…\""
+    },
     "actions": [
       {
         "trigger": "singleTap",
         "action": "openUrl",
-        "url": "file://__HOME__/.vibebar/status.json"
+        "url": "file://__HOME__/.vibebar/status.html"
       }
     ]
   },
   {
-    "type": "shellStream",
+    "type": "shellScriptTitledButton",
     "align": "left",
-    "width": 120,
+    "width": 110,
     "bordered": false,
-    "refreshInterval": 300,
-    "commandPath": "/usr/bin/python3",
-    "shellArguments": [
-      "__VIBEBAR__/collector/vibebar.py",
-      "--mtmr",
-      "oc:7d"
-    ],
+    "refreshInterval": 5,
+    "source": {
+      "inline": "f=\"$HOME/.vibebar/widgets/oc-7d.txt\"; [ -f \"$f\" ] && cat \"$f\" || echo \"…\""
+    },
     "actions": [
       {
         "trigger": "singleTap",
         "action": "openUrl",
-        "url": "file://__HOME__/.vibebar/status.json"
+        "url": "file://__HOME__/.vibebar/status.html"
       }
     ]
   },
   {
-    "type": "shellStream",
+    "type": "shellScriptTitledButton",
     "align": "left",
-    "width": 125,
+    "width": 115,
     "bordered": false,
-    "refreshInterval": 300,
-    "commandPath": "/usr/bin/python3",
-    "shellArguments": [
-      "__VIBEBAR__/collector/vibebar.py",
-      "--mtmr",
-      "oc:30d",
-      "--write"
-    ],
+    "refreshInterval": 5,
+    "source": {
+      "inline": "f=\"$HOME/.vibebar/widgets/oc-30d.txt\"; [ -f \"$f\" ] && cat \"$f\" || echo \"…\""
+    },
     "actions": [
       {
         "trigger": "singleTap",
         "action": "openUrl",
-        "url": "file://__HOME__/.vibebar/status.json"
+        "url": "file://__HOME__/.vibebar/status.html"
       }
     ]
   },
   {
-    "type": "shellStream",
+    "type": "shellScriptTitledButton",
+    "align": "center",
+    "width": 44,
+    "bordered": false,
+    "refreshInterval": 5,
+    "source": {
+      "inline": "cat \"$HOME/.vibebar/widgets/activity.txt\" 2>/dev/null"
+    },
+    "actions": [
+      {
+        "trigger": "singleTap",
+        "action": "openUrl",
+        "url": "file://__HOME__/.vibebar/status.html"
+      }
+    ]
+  },
+  {
+    "type": "shellScriptTitledButton",
     "align": "right",
-    "width": 120,
+    "width": 110,
     "bordered": false,
-    "refreshInterval": 300,
-    "commandPath": "/usr/bin/python3",
-    "shellArguments": [
-      "__VIBEBAR__/collector/vibebar.py",
-      "--mtmr",
-      "cx:5h"
-    ],
+    "refreshInterval": 5,
+    "source": {
+      "inline": "f=\"$HOME/.vibebar/widgets/cx-5h.txt\"; [ -f \"$f\" ] && cat \"$f\" || echo \"…\""
+    },
     "actions": [
       {
         "trigger": "singleTap",
         "action": "openUrl",
-        "url": "file://__HOME__/.vibebar/status.json"
+        "url": "file://__HOME__/.vibebar/status.html"
       }
     ]
   },
   {
-    "type": "shellStream",
+    "type": "shellScriptTitledButton",
     "align": "right",
-    "width": 120,
+    "width": 110,
     "bordered": false,
-    "refreshInterval": 300,
-    "commandPath": "/usr/bin/python3",
-    "shellArguments": [
-      "__VIBEBAR__/collector/vibebar.py",
-      "--mtmr",
-      "cx:7d"
-    ],
+    "refreshInterval": 5,
+    "source": {
+      "inline": "f=\"$HOME/.vibebar/widgets/cx-7d.txt\"; [ -f \"$f\" ] && cat \"$f\" || echo \"…\""
+    },
     "actions": [
       {
         "trigger": "singleTap",
         "action": "openUrl",
-        "url": "file://__HOME__/.vibebar/status.json"
+        "url": "file://__HOME__/.vibebar/status.html"
       }
     ]
   }

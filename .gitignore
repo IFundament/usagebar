@@ -4,4 +4,8 @@ __pycache__/
 venv/
 .env
 status.json
+status.html
+widgets/
+daemon.log
+daemon.err
 *.bak.*

@@ -547,6 +547,20 @@ def render_agent_mtmr(
 
 FULL = "█"
 EMPTY = "░"
+ANSI_RESET = "\x1b[0m"
+
+
+def ansi_for_remaining(remaining: float | None) -> str:
+    """ANSI colour for a remaining-percentage. Empty string means default white."""
+    if remaining is None:
+        return ""
+    if remaining <= 10:
+        return "\x1b[31m"
+    if remaining <= 30:
+        return "\x1b[33m"
+    if remaining >= 60:
+        return "\x1b[32m"
+    return ""
 
 
 def bar_text(value: float | None, width: int) -> str:
@@ -564,6 +578,7 @@ def render_bar_mtmr(
     percent_mode: str = "remaining",
     bar_width: int = 8,
     max_width: int = 240,
+    ansi: bool = False,
 ) -> str:
     agent, _, wanted = spec.partition(":")
     wanted = wanted or agent
@@ -603,7 +618,13 @@ def render_bar_mtmr(
     line = f"{label} {bar_text(shown, bar_width)} {display_percent(used, percent_mode)}"
     if limited:
         line = "⛔ " + line
-    return line[:max_width]
+    line = line[:max_width]
+    if ansi:
+        # Always colour by what is left, even when the widget shows consumption.
+        colour = ansi_for_remaining(display_value(used, "remaining"))
+        if colour:
+            line = f"{colour}{line}{ANSI_RESET}"
+    return line
 
 
 def collect_status(cfg: dict[str, Any], demo: bool = False) -> dict[str, Any]:

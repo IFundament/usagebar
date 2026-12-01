@@ -4,18 +4,47 @@
 остаток лимитов **OpenCode Go** и **Codex** и то, работают ли агенты прямо сейчас.
 
 ```
-5h ████████ 100%   7d ████████ 100%   30d ████████ 100%     CX 5h ███████░ 93%   7d █████░░░ 59%
+[ 5h ████████ 100% ] [ 7d ████████ 100% ] [ 30d ████████ 100% ]   ⚡1   [ 5h ███████░ 93% ] [ 7d █████░░░ 59% ]
+     зелёный                зелёный                 зелёный              работает        жёлтый              жёлтый
 ```
 
-- Каждое окно — отдельный виджет: полоса заполнения + остаток в процентах
-- `OC` — 3 виджета: 5 часов, неделя, месяц; `CX` — 2 виджета: 5 часов, неделя
-- Полоса показывает **остаток**: полная — лимит не тронут, пустая — всё выбрано
-- `⛔` — окно выбрано до 0%
-
-Виджеты обновляются раз в **5 минут** (`refreshInterval: 300` в `mtmr/items.json`).
+- Каждое окно — отдельный виджет: подпись, полоса заполнения и остаток в процентах.
+- `OC` — 3 виджета (5 часов, неделя, месяц), `CX` — 2 виджета (5 часов, неделя).
+- Полоса показывает **остаток**: полная — лимит не тронут, пустая — всё выбрано.
+- Цвет: зелёный ≥ 60 %, жёлтый ≤ 30 %, красный ≤ 10 %.
+- `⛔` — окно выбрано до 0 %.
+- `⚡N` в центре — сколько сессий/агентов работает прямо сейчас; когда все
+  простаивают, индикатор исчезает.
+- Тап по любому виджету открывает `~/.vibebar/status.html` с крупными полосами,
+  временем сброса и планом.
 
 Коллектор — один файл на чистом Python (stdlib), без зависимостей. Работает и на
-Windows (разработка), и на macOS (запуск из MTMR).
+Windows (разработка), и на macOS (запуск демоном).
+
+## Как это работает
+
+MTMR умеет только опрашивать команду, поэтому «подписка» живёт на уровне данных:
+демон `daemon/vibebar_daemon.py` следит за активностью и сам решает, как часто
+обновлять статус.
+
+```
+OpenCode DB ─┐
+Codex logs ──┼─> vibebar-daemon ──> ~/.vibebar/widgets/*.txt ──> MTMR (cat, 5s)
+Go API ──────┘         │
+                       └─> ~/.vibebar/status.json + status.html
+```
+
+| Состояние | Полосы перерисовываются | Запрос к Go API | Разбор логов Codex |
+|---|---|---|---|
+| агент работает | каждые **3 с** | не чаще **60 с** | не чаще **30 с** |
+| всё простаивает | каждые **30 с** | не чаще **300 с** | не чаще **120 с** |
+
+Активность проверяется каждые 2 секунды: SQLite-запрос к `opencode.db` и mtime
+свежего Codex-лога. Как только работа началась, демон сразу перерисовывает
+файлы; как закончилась — возвращается к ленивому режиму и перестаёт дёргать API.
+MTMR при этом читает крошечный текстовый файл через `cat` — это почти бесплатно.
+Каждый опрос — это новый процесс shell, поэтому виджеты обновляются раз в 5 секунд:
+компромисс между отзывчивостью и расходом батареи (`refreshInterval` в `mtmr/items.json`).
 
 ## Быстрый старт на Windows
 
@@ -28,8 +57,12 @@ python collector\vibebar.py --demo --mtmr
 # полный статус в JSON
 python collector\vibebar.py --demo --json
 
+# демон: один проход и запись виджетов в ~/.vibebar/widgets
+python daemon\vibebar_daemon.py --once --demo
+
 # тесты
 python tests\test_vibebar.py
+python tests\test_daemon.py
 ```
 
 Реальные данные:
@@ -37,13 +70,14 @@ python tests\test_vibebar.py
 ```powershell
 $env:OPENCODE_API_KEY = "ваш ключ Go"
 python collector\vibebar.py --mtmr
-python collector\vibebar.py --json
+python daemon\vibebar_daemon.py --once
 ```
 
 Ключ берётся из переменной окружения `OPENCODE_API_KEY` или из
-`~/.vibebar/config.json` (поле `opencode.api_key`, но лучше не хранить его в файле).
+`~/.vibebar/config.json` (поле `opencode.api_key`). На Mac лучше второе:
+launchd не видит переменные из профиля шелла.
 
-## Режимы
+## Режимы коллектора
 
 | Флаг | Что делает |
 |---|---|
@@ -63,9 +97,11 @@ python collector\vibebar.py --json
 |---|---|---|
 | `GET https://opencode.ai/inference/go/v1/usage` | проценты 5 ч / неделя / месяц | документированный API |
 | `~/.codex/sessions/**/rollout-*.jsonl` | `rate_limits.primary/secondary`, токены | неофициальный формат, парсер терпимый к мусору |
-| процессы `codex` / `opencode` | индикатор активности | эвристика |
+| `~/.local/share/opencode/opencode.db` | `time_busy` / `time_idle` сессий | локальная база OpenCode, read-only |
+| mtime свежего Codex-лога | работает ли Codex | эвристика с окном 90 с |
 
 Если Codex-логи не найдены или формат изменился, виджет покажет `CX —`, а не упадёт.
+Если OpenCode-база недоступна, активность откатывается к нулю.
 
 ## Остаток или расход
 
@@ -76,10 +112,10 @@ python collector\vibebar.py --json
 { "render": { "percent_mode": "used" } }
 ```
 
-`remaining` — «осталось» (по умолчанию), `used` — «израсходовано». Это влияет
-только на строку MTMR; в `--json` всегда лежат исходные значения.
+`remaining` — «осталось» (по умолчанию), `used` — «израсходовано». Цвет полосы
+всегда считается по остатку, чтобы красный означал «мало осталось».
 
-## Установка на Mac (когда будет готово)
+## Установка на Mac
 
 ```bash
 brew install --cask mtmr
@@ -88,26 +124,48 @@ cd ~/dev/vibebar
 ./scripts/install-mac.sh
 ```
 
-Скрипт подставит пути в `mtmr/items.json`, сделает бэкап существующего конфига и
-скопирует его в `~/Library/Application Support/MTMR/items.json`. Дальше:
+Скрипт:
 
-1. MTMR → **Customize Touch Bar…** → перетащить виджет в панель.
+- делает бэкап существующего `items.json` и подставляет пути;
+- рендерит виджеты один раз, чтобы панель не была пустой;
+- ставит launchd-агент `local.vibebar.daemon` (автозапуск, `KeepAlive`);
+- пишет логи в `~/.vibebar/daemon.log` и `~/.vibebar/daemon.err`.
+
+Дальше:
+
+1. MTMR → **Customize Touch Bar…** → перетащить виджеты в панель.
 2. System Settings → Privacy & Security → Accessibility → включить MTMR.
-3. Прописать `OPENCODE_API_KEY` в профиль шелла.
+3. Положить ключ в `~/.vibebar/config.json` и перезапустить демон:
+
+```bash
+cat > ~/.vibebar/config.json <<'JSON'
+{ "opencode": { "api_key": "oc_sk_..." } }
+JSON
+chmod 600 ~/.vibebar/config.json
+launchctl kickstart -k gui/$(id -u)/local.vibebar.daemon
+```
+
+Остановить и убрать агент:
+
+```bash
+./scripts/install-mac.sh --uninstall
+```
 
 ## Структура
 
 ```
-collector/vibebar.py     коллектор + рендер (stdlib)
-tests/                   unittest + фикстура Codex-лога
-mtmr/items.json          конфиг виджета (плейсхолдеры __VIBEBAR__/__HOME__)
-scripts/install-mac.sh   установка на Mac
-config.example.json      пример конфига
+collector/vibebar.py        сбор данных + рендер (stdlib)
+daemon/vibebar_daemon.py    адаптивный демон и HTML-страница статуса
+tests/                      unittest + фикстура Codex-лога
+mtmr/items.json             пресет MTMR (6 виджетов)
+scripts/install-mac.sh      установка на Mac (MTMR + launchd)
+config.example.json         пример конфига
 ```
 
 ## Дальше
 
-- [ ] сессии OpenCode через локальный API сервера (сейчас только процессы)
-- [ ] тап по виджету → уведомление с деталями по всем окнам
-- [ ] BTT-рендерер (цвета) поверх того же `status.json`
-- [ ] launchd-агент, чтобы статус обновлялся без MTMR
+- [ ] сессии OpenCode по именам (сейчас только счётчик активных)
+- [ ] пауза демона по расписанию / при работе от батареи
+- [ ] BTT-рендерер поверх того же `status.json`
+- [x] launchd-агент, чтобы статус обновлялся без MTMR
+- [x] тап по виджету → HTML-страница с деталями

@@ -103,6 +103,30 @@ class RenderTests(unittest.TestCase):
             "5h ██████░░ 81%",
         )
 
+    def test_bar_ansi_uses_remaining(self) -> None:
+        status = vibebar.collect_status(vibebar.DEFAULT_CONFIG, demo=True)
+        self.assertEqual(
+            vibebar.render_bar_mtmr(status, "oc:5h", ansi=True),
+            "\x1b[32m5h ███████░ 88%\x1b[0m",
+        )
+        self.assertEqual(
+            vibebar.render_bar_mtmr(status, "cx:5h", ansi=True),
+            "\x1b[33m5h ██░░░░░░ 19%\x1b[0m",
+        )
+        # "used" mode changes the number but not the colour logic.
+        self.assertEqual(
+            vibebar.render_bar_mtmr(status, "cx:5h", percent_mode="used", ansi=True),
+            "\x1b[33m5h ██████░░ 81%\x1b[0m",
+        )
+
+    def test_ansi_colour_thresholds(self) -> None:
+        self.assertEqual(vibebar.ansi_for_remaining(100), "\x1b[32m")
+        self.assertEqual(vibebar.ansi_for_remaining(60), "\x1b[32m")
+        self.assertEqual(vibebar.ansi_for_remaining(59), "")
+        self.assertEqual(vibebar.ansi_for_remaining(30), "\x1b[33m")
+        self.assertEqual(vibebar.ansi_for_remaining(10), "\x1b[31m")
+        self.assertEqual(vibebar.ansi_for_remaining(None), "")
+
     def test_bar_unknown_window(self) -> None:
         status = vibebar.collect_status(vibebar.DEFAULT_CONFIG, demo=True)
         self.assertEqual(vibebar.render_bar_mtmr(status, "oc:99"), "99 —")

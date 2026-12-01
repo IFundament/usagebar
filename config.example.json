@@ -2,7 +2,9 @@
   "opencode": {
     "base_url": "https://opencode.ai/inference/go",
     "api_key_env": "OPENCODE_API_KEY",
-    "timeout": 8
+    "timeout": 8,
+    "cache_seconds": 12,
+    "cache_file": "~/.vibebar/usage-cache.json"
   },
   "codex": {
     "home": "~/.codex",
@@ -11,6 +13,7 @@
   },
   "render": {
     "max_width": 240,
-    "percent_mode": "remaining"
+    "percent_mode": "remaining",
+    "bar_width": 8
   }
 }
