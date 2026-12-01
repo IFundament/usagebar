@@ -147,7 +147,7 @@ class RenderTests(unittest.TestCase):
         widgets = directory / "widgets"
         status_file = directory / "status.json"
         page = directory / "status.html"
-        cfg = {"render": {"percent_mode": "remaining", "bar_width": 0, "max_width": 240}}
+        cfg = {"render": {"percent_mode": "remaining", "gauge_width": 7, "max_width": 240}}
         daemon.render(status, cfg, widgets, status_file, page)
         return widgets, status_file, page
 
@@ -156,11 +156,11 @@ class RenderTests(unittest.TestCase):
 
         self.assertEqual(
             (widgets / "oc-5h.txt").read_text(encoding="utf-8"),
-            "\x1b[32m5h 88%\x1b[0m\n",
+            "5h \x1b[107m      \x1b[100m \x1b[0m 88%\n",
         )
         self.assertEqual(
             (widgets / "cx-5h.txt").read_text(encoding="utf-8"),
-            "\x1b[33m5h 19%\x1b[0m\n",
+            "5h \x1b[41m \x1b[100m      \x1b[0m 19%\n",
         )
         self.assertFalse((widgets / "activity.txt").exists())
         self.assertTrue(json.loads(status_file.read_text(encoding="utf-8"))["opencode"])

@@ -157,11 +157,11 @@ def check_mtmr(report: Report) -> None:
     else:
         report.warn(f"preset has {len(icons)} icon widget(s), expected 2")
 
-    escapes = [item for item in items if item.get("type") == "escape"]
+    escapes = [item for item in items if item.get("type") == "exitTouchbar"]
     if escapes:
-        report.ok("preset has an escape button to leave the bar")
+        report.ok("preset has an exit button that restores the system bar")
     else:
-        report.warn("no escape widget — there is no way back to the system bar")
+        report.warn("no exitTouchbar widget — there is no way back to the system bar")
 
     raw = json.dumps(items)
     if "__HOME__" in raw or "__VIBEBAR__" in raw:

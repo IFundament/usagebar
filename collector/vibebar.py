@@ -47,7 +47,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "render": {
         "max_width": 240,
         "percent_mode": "remaining",
-        "bar_width": 0,
+        "gauge_width": 7,
     },
 }
 
@@ -541,40 +541,51 @@ def render_agent_mtmr(
     return line[:max_width]
 
 
-FULL = "█"
-EMPTY = "░"
+# The Touch Bar draws a block glyph at the full 15pt width, so eight of them are
+# wider than the widget and push the percentage out of view. The scale is drawn
+# with background-coloured spaces instead: ANSI SGR background codes give it
+# colour, and a space advances ~4pt at 15pt, so seven cells stay compact.
 ANSI_RESET = "\x1b[0m"
+GAUGE_TRACK = "\x1b[100m"  # bright black (#565656), visible on the black bar
 
 
-def ansi_for_remaining(remaining: float | None) -> str:
-    """ANSI colour for a remaining-percentage. Empty string means default white."""
+def gauge_colour(remaining: float | None) -> str:
+    """Background colour of the filled part: white, amber when low, red when low."""
     if remaining is None:
         return ""
-    if remaining <= 10:
-        return "\x1b[31m"
-    if remaining <= 30:
-        return "\x1b[33m"
-    if remaining >= 60:
-        return "\x1b[32m"
-    return ""
+    if remaining < 20:
+        return "\x1b[41m"
+    if remaining < 50:
+        return "\x1b[43m"
+    return "\x1b[107m"
 
 
-def bar_text(value: float | None, width: int) -> str:
+def gauge(fill: float | None, remaining: float | None, width: int = 7) -> str:
+    """A proportional scale drawn with background-coloured spaces.
+
+    `fill` is what the widget shows (so the scale always matches the number),
+    `remaining` picks the colour (so "used" mode still warns by what is left).
+    """
     width = max(1, int(width))
-    if value is None:
-        return EMPTY * width
-    ratio = max(0.0, min(100.0, value)) / 100.0
-    filled = int(round(ratio * width))
-    return FULL * filled + EMPTY * (width - filled)
+    ratio = 0.0 if fill is None else max(0.0, min(100.0, fill)) / 100.0
+    # Floor, so the scale never looks fuller than it is: a cell lights up only
+    # when the whole cell is available.
+    filled = int(ratio * width)
+    parts = []
+    if filled:
+        parts.append(gauge_colour(remaining) + " " * filled)
+    if filled < width:
+        parts.append(GAUGE_TRACK + " " * (width - filled))
+    parts.append(ANSI_RESET)
+    return "".join(parts)
 
 
 def render_bar_mtmr(
     status: dict[str, Any],
     spec: str,
     percent_mode: str = "remaining",
-    bar_width: int = 0,
+    gauge_width: int = 7,
     max_width: int = 240,
-    ansi: bool = False,
 ) -> str:
     agent, _, wanted = spec.partition(":")
     wanted = wanted or agent
@@ -606,21 +617,13 @@ def render_bar_mtmr(
         return f"{wanted} —"[:max_width]
 
     shown = display_value(used, percent_mode)
+    remaining = display_value(used, "remaining")
     percent = display_percent(used, percent_mode)
-    if bar_width > 0:
-        line = f"{label} {bar_text(shown, bar_width)} {percent}"
+    if gauge_width > 0:
+        line = f"{label} {gauge(shown, remaining, gauge_width)} {percent}"
     else:
-        # The Touch Bar draws a block glyph at the full 15pt width, so eight of
-        # them are wider than the widget and push the percentage out of view.
-        # The bar stays on the status page; the widget shows the number.
         line = f"{label} {percent}"
-    line = line[:max_width]
-    if ansi:
-        # Always colour by what is left, even when the widget shows consumption.
-        colour = ansi_for_remaining(display_value(used, "remaining"))
-        if colour:
-            line = f"{colour}{line}{ANSI_RESET}"
-    return line
+    return line[:max_width]
 
 
 def collect_status(cfg: dict[str, Any], demo: bool = False) -> dict[str, Any]:
@@ -677,10 +680,10 @@ def emit(cfg: dict[str, Any], args: argparse.Namespace) -> str:
 
     percent_mode = str(cfg["render"].get("percent_mode", "remaining"))
     max_width = int(cfg["render"].get("max_width", 240))
-    bar_width = int(cfg["render"].get("bar_width", 0))
+    gauge_width = int(cfg["render"].get("gauge_width", 7))
     mode = args.mtmr or "all"
     if ":" in mode:
-        return render_bar_mtmr(status, mode, percent_mode, bar_width, max_width)
+        return render_bar_mtmr(status, mode, percent_mode, gauge_width, max_width)
     if mode in ("oc", "cx"):
         return render_agent_mtmr(status, mode, percent_mode, max_width)
     return render_mtmr(status, max_width, percent_mode)
