@@ -1,15 +1,36 @@
 [
   {
     "type": "shellStream",
-    "align": "right",
-    "width": 230,
+    "align": "left",
+    "width": 185,
     "bordered": true,
     "refreshInterval": 15,
     "commandPath": "/usr/bin/python3",
     "shellArguments": [
       "__VIBEBAR__/collector/vibebar.py",
       "--mtmr",
+      "oc",
       "--write"
+    ],
+    "actions": [
+      {
+        "trigger": "singleTap",
+        "action": "openUrl",
+        "url": "file://__HOME__/.vibebar/status.json"
+      }
+    ]
+  },
+  {
+    "type": "shellStream",
+    "align": "right",
+    "width": 145,
+    "bordered": true,
+    "refreshInterval": 15,
+    "commandPath": "/usr/bin/python3",
+    "shellArguments": [
+      "__VIBEBAR__/collector/vibebar.py",
+      "--mtmr",
+      "cx"
     ],
     "actions": [
       {

@@ -409,59 +409,82 @@ def tightest_window(windows: dict[str, Any]) -> tuple[str, dict[str, Any]] | Non
     return max(windows.items(), key=lambda item: item[1].get("percent") or -1)
 
 
-def tightest_codex_window(windows: list[dict[str, Any]]) -> dict[str, Any] | None:
-    if not windows:
-        return None
-    return max(windows, key=lambda item: item.get("used_percent") or -1)
+OPENCODE_LABELS = {"rolling": "5h", "weekly": "7d", "monthly": "30d"}
 
 
-def is_rate_limited(status: dict[str, Any]) -> bool:
+def _opencode_segment(status: dict[str, Any], percent_mode: str) -> tuple[str, bool]:
     opencode = status.get("opencode") or {}
-    for meter in (opencode.get("windows") or {}).values():
-        if meter.get("status") == "rate-limited" or (meter.get("percent") or 0) >= 100:
-            return True
+    if opencode.get("state") == "no_key":
+        return "OC no key", False
+    if opencode.get("state") != "ok":
+        return "OC —", False
+
+    windows = opencode.get("windows") or {}
+    if not windows:
+        return "OC —", False
+
+    chunks = [
+        f"{OPENCODE_LABELS.get(name, name)} "
+        f"{display_percent(meter.get('percent'), percent_mode)}"
+        for name, meter in windows.items()
+    ]
+    limited = any(
+        meter.get("status") == "rate-limited" or (meter.get("percent") or 0) >= 100
+        for meter in windows.values()
+    )
+    return "OC " + " ".join(chunks), limited
+
+
+def _codex_segment(status: dict[str, Any], percent_mode: str) -> tuple[str, bool]:
     codex = status.get("codex") or {}
-    if codex.get("reached"):
-        return True
-    for window in codex.get("windows") or []:
-        if (window.get("used_percent") or 0) >= 100:
-            return True
-    return False
+    windows = codex.get("windows") or []
+    if codex.get("state") != "ok":
+        return "CX —", False
+    if not windows:
+        return "CX —", bool(codex.get("reached"))
+
+    chunks = [
+        f"{window.get('window') or window.get('name') or '?'} "
+        f"{display_percent(window.get('used_percent'), percent_mode)}"
+        for window in windows
+    ]
+    limited = bool(codex.get("reached")) or any(
+        (window.get("used_percent") or 0) >= 100 for window in windows
+    )
+    return "CX " + " ".join(chunks), limited
 
 
 def render_mtmr(
     status: dict[str, Any], max_width: int = 240, percent_mode: str = "remaining"
 ) -> str:
-    parts: list[str] = []
+    opencode, oc_limited = _opencode_segment(status, percent_mode)
+    codex, cx_limited = _codex_segment(status, percent_mode)
 
-    opencode = status.get("opencode") or {}
-    if opencode.get("state") == "ok":
-        tightest = tightest_window(opencode.get("windows") or {})
-        parts.append(
-            f"OC {display_percent(tightest[1].get('percent'), percent_mode)}"
-            if tightest
-            else "OC —"
-        )
-    elif opencode.get("state") == "no_key":
-        parts.append("OC no key")
-    else:
-        parts.append("OC —")
-
-    codex = status.get("codex") or {}
-    tightest_cx = tightest_codex_window(codex.get("windows") or [])
-    if codex.get("state") == "ok" and tightest_cx:
-        parts.append(f"CX {display_percent(tightest_cx.get('used_percent'), percent_mode)}")
-    else:
-        parts.append("CX —")
-
-    activity = status.get("activity") or {}
-    running = activity.get("running") or []
+    parts = [opencode, codex]
+    running = (status.get("activity") or {}).get("running") or []
     if running:
         parts.append(f"⚡{len(running)}")
 
     line = " · ".join(parts)
-    if is_rate_limited(status):
+    if oc_limited or cx_limited:
         line = "⛔ " + line
+    return line[:max_width]
+
+
+def render_agent_mtmr(
+    status: dict[str, Any],
+    agent: str,
+    percent_mode: str = "remaining",
+    max_width: int = 240,
+) -> str:
+    if agent == "oc":
+        segment, limited = _opencode_segment(status, percent_mode)
+    elif agent == "cx":
+        segment, limited = _codex_segment(status, percent_mode)
+    else:
+        return render_mtmr(status, max_width, percent_mode)
+
+    line = ("⛔ " if limited else "") + segment
     return line[:max_width]
 
 
@@ -486,7 +509,14 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--config", type=Path, help="path to config.json")
     parser.add_argument("--demo", action="store_true", help="use fake data")
     parser.add_argument("--json", action="store_true", help="print full status as JSON")
-    parser.add_argument("--mtmr", action="store_true", help="print MTMR widget line")
+    parser.add_argument(
+        "--mtmr",
+        nargs="?",
+        const="all",
+        choices=["all", "oc", "cx"],
+        metavar="AGENT",
+        help="print an MTMR widget line: all (default), oc, or cx",
+    )
     parser.add_argument(
         "--write",
         nargs="?",
@@ -511,11 +541,12 @@ def emit(cfg: dict[str, Any], args: argparse.Namespace) -> str:
     if args.json:
         return json.dumps(status, ensure_ascii=False, indent=2)
 
-    return render_mtmr(
-        status,
-        int(cfg["render"].get("max_width", 240)),
-        str(cfg["render"].get("percent_mode", "remaining")),
-    )
+    percent_mode = str(cfg["render"].get("percent_mode", "remaining"))
+    max_width = int(cfg["render"].get("max_width", 240))
+    mode = args.mtmr or "all"
+    if mode in ("oc", "cx"):
+        return render_agent_mtmr(status, mode, percent_mode, max_width)
+    return render_mtmr(status, max_width, percent_mode)
 
 
 def main(argv: list[str] | None = None) -> int:

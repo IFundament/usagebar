@@ -73,12 +73,21 @@ class RenderTests(unittest.TestCase):
         status = vibebar.collect_status(cfg, demo=True)
         line = vibebar.render_mtmr(status)
 
-        self.assertEqual(line, "OC 55% · CX 19% · ⚡1")
+        self.assertEqual(line, "OC 5h 88% 7d 55% 30d 58% · CX 5h 19% 7d 77% · ⚡1")
+
+    def test_per_agent_lines(self) -> None:
+        status = vibebar.collect_status(vibebar.DEFAULT_CONFIG, demo=True)
+        self.assertEqual(
+            vibebar.render_agent_mtmr(status, "oc"), "OC 5h 88% 7d 55% 30d 58%"
+        )
+        self.assertEqual(
+            vibebar.render_agent_mtmr(status, "cx"), "CX 5h 19% 7d 77%"
+        )
 
     def test_used_mode_shows_consumption(self) -> None:
         status = vibebar.collect_status(vibebar.DEFAULT_CONFIG, demo=True)
         line = vibebar.render_mtmr(status, percent_mode="used")
-        self.assertEqual(line, "OC 45% · CX 81% · ⚡1")
+        self.assertEqual(line, "OC 5h 12% 7d 45% 30d 42% · CX 5h 81% 7d 23% · ⚡1")
 
     def test_display_percent(self) -> None:
         self.assertEqual(vibebar.display_percent(41, "remaining"), "59%")
