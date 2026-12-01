@@ -14,7 +14,7 @@
   "render": {
     "max_width": 240,
     "percent_mode": "remaining",
-    "widget_style": "pill",
+    "widget_style": "gauge",
     "gauge_width": 12
   }
 }

@@ -333,7 +333,7 @@ def status_page(status: dict) -> str:
 
 def render(status: dict, cfg: dict, widgets: Path, status_file: Path, page: Path) -> None:
     percent_mode = str(cfg["render"].get("percent_mode", "remaining"))
-    widget_style = str(cfg["render"].get("widget_style", "pill"))
+    widget_style = str(cfg["render"].get("widget_style", "gauge"))
     gauge_width = int(cfg["render"].get("gauge_width", 12))
     max_width = int(cfg["render"].get("max_width", 240))
 

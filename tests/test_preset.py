@@ -36,12 +36,12 @@ class PresetTests(unittest.TestCase):
             names.add(inline.split("widgets/")[1].split(".txt")[0])
         self.assertEqual(names, {"oc-5h", "oc-7d", "oc-30d", "cx-5h", "cx-7d"})
 
-    def test_widgets_fit_the_pill(self) -> None:
-        # The pill is just "5h 100%" inside a rounded bezel; MTMR adds the
-        # padding, so the button only needs room for the text.
+    def test_widgets_fit_label_gauge_and_percentage(self) -> None:
+        # One widget holds "5h ▮▮▮ 100%": too narrow and MTMR truncates the
+        # percentage, which is what started this whole round.
         for item in self.shell:
-            self.assertGreaterEqual(item["width"], 78)
-            self.assertLessEqual(item["width"], 100)
+            self.assertGreaterEqual(item["width"], 110)
+            self.assertLessEqual(item["width"], 130)
 
     def test_agent_icons_are_real_logos(self) -> None:
         self.assertEqual(len(self.icons), 2)

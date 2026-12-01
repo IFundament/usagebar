@@ -124,23 +124,25 @@ class RenderTests(unittest.TestCase):
         self.assertEqual(vibebar.render_bar_mtmr(status, "oc:99"), "99 —")
 
     def test_pill_colours(self) -> None:
-        self.assertEqual(vibebar.pill_style(100), ("\x1b[100m", "\x1b[97m"))
-        self.assertEqual(vibebar.pill_style(50), ("\x1b[100m", "\x1b[97m"))
+        # Only codes below 40 are ink; MTMR treats 90-97 as backgrounds, which
+        # is what painted a white plate over the digits.
+        self.assertEqual(vibebar.pill_style(100), ("\x1b[100m", ""))
+        self.assertEqual(vibebar.pill_style(50), ("\x1b[100m", ""))
         self.assertEqual(vibebar.pill_style(49), ("\x1b[103m", "\x1b[30m"))
         self.assertEqual(vibebar.pill_style(20), ("\x1b[103m", "\x1b[30m"))
-        self.assertEqual(vibebar.pill_style(19), ("\x1b[41m", "\x1b[97m"))
-        self.assertEqual(vibebar.pill_style(0), ("\x1b[41m", "\x1b[97m"))
+        self.assertEqual(vibebar.pill_style(19), ("\x1b[41m", ""))
+        self.assertEqual(vibebar.pill_style(0), ("\x1b[41m", ""))
         self.assertEqual(vibebar.pill_style(None), ("", ""))
 
     def test_pill_line(self) -> None:
         status = vibebar.collect_status(vibebar.DEFAULT_CONFIG, demo=True)
         self.assertEqual(
-            vibebar.render_pill_mtmr(status, "oc:5h"), "\x1b[100m\x1b[97m5h 88%\x1b[0m"
+            vibebar.render_pill_mtmr(status, "oc:5h"), "\x1b[100m5h 88%\x1b[0m"
         )
         # In "used" mode the number flips but the colour still follows what is left.
         self.assertEqual(
             vibebar.render_pill_mtmr(status, "cx:5h", percent_mode="used"),
-            "\x1b[41m\x1b[97m5h 81%\x1b[0m",
+            "\x1b[41m5h 81%\x1b[0m",
         )
 
     def test_used_mode_shows_consumption(self) -> None:
