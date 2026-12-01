@@ -115,7 +115,7 @@ def _downsample(buf: list[tuple[int, int, int, int]], width: int, height: int
     return out
 
 
-def meter_png(remaining: float | None, style: str = "stepped", segments: int = 7,
+def meter_png(remaining: float | None, style: str = "continuous", segments: int = 7,
               segment: float = 5, gap: float = 2, height: float = 5,
               radius: float = 1) -> bytes:
     """Render the meter for a *remaining* percentage."""
@@ -127,13 +127,19 @@ def meter_png(remaining: float | None, style: str = "stepped", segments: int = 7
     ratio = 0.0 if remaining is None else max(0.0, min(100.0, remaining)) / 100.0
 
     if style == "continuous":
-        lit = ratio > 0
+        # QuotaBar's capsule: the track is a full-width pill, the fill is its
+        # own pill of max(3, ratio * width) points, so both ends stay round.
+        fill_w = max(3.0, ratio * width) * SS
         for py in range(h):
             for px in range(w):
-                if not _inside_round_rect(px + 0.5, py + 0.5, 0, 0, w, h, h / 2):
-                    continue
-                filled_px = ratio * w
-                buf[py * w + px] = fill + (255,) if lit and px < filled_px else TRACK
+                if _inside_round_rect(px + 0.5, py + 0.5, 0, 0, w, h, h / 2):
+                    buf[py * w + px] = TRACK
+        if ratio > 0:
+            r = h / 2
+            for py in range(h):
+                for px in range(int(min(fill_w, w))):
+                    if _inside_round_rect(px + 0.5, py + 0.5, 0, 0, fill_w, h, r):
+                        buf[py * w + px] = fill + (255,)
     else:
         lit = 0
         if ratio > 0:
@@ -156,7 +162,7 @@ def meter_png(remaining: float | None, style: str = "stepped", segments: int = 7
                        _downsample(buf, int(round(width)), int(round(height))))
 
 
-def widget_payload(title: str, remaining: float | None, style: str = "stepped",
+def widget_payload(title: str, remaining: float | None, style: str = "continuous",
                    segments: int = 7) -> str:
     """The JSON MTMR's shell widget understands: title plus meter image."""
     png = meter_png(remaining, style=style, segments=segments)

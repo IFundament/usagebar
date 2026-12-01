@@ -79,7 +79,7 @@ class MeterTests(unittest.TestCase):
     def test_half_lights_three_of_seven_segments(self) -> None:
         fill = meter.ramp_colour(50)
         lit = set()
-        for x, _, (r, g, b, a) in pixels(meter.meter_png(50)):
+        for x, _, (r, g, b, a) in pixels(meter.meter_png(50, style="stepped")):
             if a == 255 and (r, g, b) == fill:
                 lit.add(x)
         # three 5pt segments with 2pt gaps: 3*5 + 2*2 = 19 columns, corners shaved

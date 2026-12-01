@@ -334,7 +334,7 @@ def status_page(status: dict) -> str:
 
 def render(status: dict, cfg: dict, widgets: Path, status_file: Path, page: Path) -> None:
     percent_mode = str(cfg["render"].get("percent_mode", "remaining"))
-    meter_style = str(cfg["render"].get("meter_style", "stepped"))
+    meter_style = str(cfg["render"].get("meter_style", "continuous"))
     segments = int(cfg["render"].get("meter_segments", 7))
     max_width = int(cfg["render"].get("max_width", 240))
 

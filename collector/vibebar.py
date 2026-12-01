@@ -48,7 +48,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "max_width": 240,
         "percent_mode": "remaining",
         "gauge_width": 0,
-        "meter_style": "stepped",
+        "meter_style": "continuous",
         "meter_segments": 7,
     },
 }
