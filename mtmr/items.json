@@ -115,6 +115,40 @@
     ]
   },
   {
+    "type": "shellScriptTitledButton",
+    "align": "center",
+    "width": 118,
+    "bordered": false,
+    "refreshInterval": 2,
+    "source": {
+      "inline": "f=\"$HOME/.vibebar/widgets/agents-oc.txt\"; [ -f \"$f\" ] && cat \"$f\" || echo \"\""
+    },
+    "actions": [
+      {
+        "trigger": "singleTap",
+        "action": "openUrl",
+        "url": "file://__HOME__/.vibebar/status.html"
+      }
+    ]
+  },
+  {
+    "type": "shellScriptTitledButton",
+    "align": "center",
+    "width": 118,
+    "bordered": false,
+    "refreshInterval": 2,
+    "source": {
+      "inline": "f=\"$HOME/.vibebar/widgets/agents-cx.txt\"; [ -f \"$f\" ] && cat \"$f\" || echo \"\""
+    },
+    "actions": [
+      {
+        "trigger": "singleTap",
+        "action": "openUrl",
+        "url": "file://__HOME__/.vibebar/status.html"
+      }
+    ]
+  },
+  {
     "type": "staticButton",
     "align": "right",
     "width": 30,

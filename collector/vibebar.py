@@ -49,6 +49,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "percent_mode": "remaining",
         "widget_style": "ring",
         "gauge_width": 12,
+        "agent_label_width": 16,
     },
 }
 
@@ -294,6 +295,7 @@ class CodexSnapshot:
     total_tokens: int | None = None
     reached: str | None = None
     credits: dict[str, Any] | None = None
+    cwd: str | None = None
 
 
 def window_label(minutes: Any) -> str | None:
@@ -334,6 +336,11 @@ def parse_rollout(path: Path, max_bytes: int = 1_000_000) -> CodexSnapshot:
             obj = json.loads(line)
         except json.JSONDecodeError:
             continue
+
+        if not snapshot.cwd and isinstance(obj.get("payload"), dict):
+            cwd = obj["payload"].get("cwd")
+            if isinstance(cwd, str) and cwd.strip():
+                snapshot.cwd = cwd
 
         limits = find_rate_limits(obj)
         if limits:
@@ -454,6 +461,7 @@ def collect_codex(cfg: dict[str, Any], demo: bool = False) -> dict[str, Any]:
         "credits": (best.credits if best else None),
         "total_tokens": newest.total_tokens,
         "last_activity_s": age,
+        "cwd": best.cwd if best and best.cwd else newest.cwd,
     }
 
 
@@ -681,6 +689,24 @@ def render_pill_mtmr(
     percent = display_percent(used, percent_mode)
     background, ink = pill_style(remaining)
     return f"{background}{ink}{label} {percent}{ANSI_RESET}"
+
+
+AGENT_DOTS = {
+    "working": "\x1b[36m●\x1b[0m",   # cyan: bright enough to read on the black bar
+    "ready": "\x1b[32m●\x1b[0m",     # green: alive but waiting
+    "waiting": "\x1b[33m●\x1b[0m",   # yellow: needs a human
+    "idle": "○",                      # hollow: nothing running
+}
+
+
+def render_agent_status(name: str, info: dict[str, Any], width: int = 16) -> str:
+    """One compact agent cell: `OC ● project`."""
+    state = str((info or {}).get("state") or "idle")
+    label = " ".join(str((info or {}).get("label") or "").split())
+    if width > 1 and len(label) > width:
+        label = label[: width - 1].rstrip() + "…"
+    dot = AGENT_DOTS.get(state, AGENT_DOTS["idle"])
+    return f"{name} {dot} {label}".rstrip()
 
 
 def render_bar_mtmr(

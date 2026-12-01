@@ -78,6 +78,86 @@ def opencode_busy(db: Path | None = None, stale_minutes: int = STALE_SESSION_MIN
     return int(row[0]) if row else 0
 
 
+def opencode_activity(db: Path | None = None, stale_minutes: int = STALE_SESSION_MINUTES,
+                      limit: int = 3) -> dict:
+    """Newest OpenCode sessions with a working / ready / idle state each."""
+    result: dict = {"state": "idle", "label": "", "busy": 0, "sessions": []}
+    path = db or opencode_db()
+    if not path.is_file():
+        return result
+
+    cutoff = int(time.time() * 1000) - stale_minutes * 60_000
+    try:
+        connection = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=1)
+    except sqlite3.Error:
+        return result
+
+    try:
+        rows = connection.execute(
+            "select title, slug, directory, time_busy, time_idle, time_updated "
+            "from session_v2 where time_archived is null "
+            "order by time_updated desc limit ?",
+            (limit,),
+        ).fetchall()
+    except sqlite3.Error:
+        return result
+    finally:
+        connection.close()
+
+    for title, slug, directory, busy_at, idle_at, updated in rows:
+        updated = updated or 0
+        busy = (
+            busy_at is not None
+            and (idle_at is None or busy_at > idle_at)
+            and updated > cutoff
+        )
+        if busy:
+            state = "working"
+        elif updated > cutoff:
+            state = "ready"
+        else:
+            state = "idle"
+        label = (title or "").strip() or (slug or "").strip()
+        if not label and directory:
+            label = Path(str(directory).replace("\\", "/")).name
+        result["sessions"].append({"state": state, "label": label})
+
+    if result["sessions"]:
+        result["busy"] = sum(1 for s in result["sessions"] if s["state"] == "working")
+        newest = result["sessions"][0]
+        result["state"] = newest["state"]
+        result["label"] = newest["label"]
+    return result
+
+
+def codex_activity(codex: dict | None, age: int | None, cfg: dict) -> dict:
+    """Newest Codex session: working while the log is being written."""
+    threshold = int(cfg["codex"].get("active_seconds", 90))
+    label = "codex"
+    cwd = (codex or {}).get("cwd")
+    if isinstance(cwd, str) and cwd.strip():
+        name = Path(cwd.replace("\\", "/")).name
+        if name:
+            label = name
+    if age is None:
+        state = "idle"
+    elif age <= threshold:
+        state = "working"
+    elif age <= 1800:
+        state = "ready"
+    else:
+        state = "idle"
+    return {"state": state, "label": label}
+
+
+def activity_snapshot(cfg: dict, codex: dict | None = None) -> tuple[bool, int, int | None, dict, dict]:
+    """One read of everything the bar shows about agent activity."""
+    oc = opencode_activity()
+    age = codex_age_seconds(cfg)
+    busy = oc["busy"] > 0 or codex_is_active(cfg, age)
+    return busy, oc["busy"], age, oc, codex_activity(codex, age, cfg)
+
+
 def codex_newest_rollout(cfg: dict) -> Path | None:
     sessions = vibebar.expand(cfg["codex"]["home"]) / "sessions"
     if not sessions.is_dir():
@@ -111,9 +191,9 @@ def codex_is_active(cfg: dict, age: int | None) -> bool:
 
 
 def is_busy(cfg: dict) -> tuple[bool, int, int | None]:
-    busy_sessions = opencode_busy()
-    age = codex_age_seconds(cfg)
-    return (busy_sessions > 0 or codex_is_active(cfg, age), busy_sessions, age)
+    """Kept for callers that only need the coarse flag."""
+    busy, sessions, age, _oc, _cx = activity_snapshot(cfg)
+    return busy, sessions, age
 
 
 # --------------------------------------------------------------------------- #
@@ -121,7 +201,8 @@ def is_busy(cfg: dict) -> tuple[bool, int, int | None]:
 # --------------------------------------------------------------------------- #
 
 def build_status(
-    cfg: dict, limits: dict, codex: dict, busy: int, age: int | None
+    cfg: dict, limits: dict, codex: dict, busy: int, age: int | None,
+    oc: dict | None = None, cx: dict | None = None,
 ) -> dict:
     threshold = int(cfg["codex"].get("active_seconds", 90))
     codex_active = age is not None and age <= threshold
@@ -140,6 +221,8 @@ def build_status(
             "opencode_busy": busy,
             "codex_idle_s": age,
             "codex_active": codex_active,
+            "opencode": oc or {"state": "working" if busy else "idle", "label": ""},
+            "codex": cx or {"state": "working" if codex_active else "idle", "label": ""},
         },
     }
 
@@ -337,6 +420,7 @@ def render(status: dict, cfg: dict, widgets: Path, status_file: Path, page: Path
     widget_style = str(cfg["render"].get("widget_style", "ring"))
     gauge_width = int(cfg["render"].get("gauge_width", 12))
     max_width = int(cfg["render"].get("max_width", 240))
+    agent_width = int(cfg["render"].get("agent_label_width", 16))
 
     for spec in WIDGET_SPECS:
         if widget_style == "ring":
@@ -356,6 +440,16 @@ def render(status: dict, cfg: dict, widgets: Path, status_file: Path, page: Path
                 status, spec, percent_mode, gauge_width, max_width
             )
         write_atomic(widgets / f"{spec.replace(':', '-')}.txt", line + "\n")
+
+    activity = status.get("activity") or {}
+    write_atomic(
+        widgets / "agents-oc.txt",
+        vibebar.render_agent_status("OC", activity.get("opencode") or {}, agent_width) + "\n",
+    )
+    write_atomic(
+        widgets / "agents-cx.txt",
+        vibebar.render_agent_status("CX", activity.get("codex") or {}, agent_width) + "\n",
+    )
 
     combined = vibebar.render_mtmr(status, max_width, percent_mode)
     write_atomic(widgets / "all.txt", combined + "\n")
@@ -378,11 +472,13 @@ def collect_fresh(current: dict | None, produce) -> dict:
 def run_once(cfg: dict, args: argparse.Namespace) -> None:
     if args.demo:
         busy_sessions, age = 1, 12
+        oc = {"state": "working", "label": "vibebar", "busy": 1}
+        cx = {"state": "ready", "label": "usagebar"}
     else:
-        _, busy_sessions, age = is_busy(cfg)
+        _, busy_sessions, age, oc, cx = activity_snapshot(cfg)
     limits = vibebar.collect_opencode(cfg, demo=args.demo)
     codex = vibebar.collect_codex(cfg, demo=args.demo)
-    status = build_status(cfg, limits, codex, busy_sessions, age)
+    status = build_status(cfg, limits, codex, busy_sessions, age, oc, cx)
     render(status, cfg, args.widgets, args.status, args.page)
 
 
@@ -394,7 +490,7 @@ def run_forever(cfg: dict, args: argparse.Namespace) -> None:
 
     while True:
         try:
-            _, busy_sessions, age = is_busy(cfg)
+            _, busy_sessions, age, oc, cx = activity_snapshot(cfg, codex)
             codex_active = codex_is_active(cfg, age)
             busy = busy_sessions > 0 or codex_active
             now = time.monotonic()
@@ -419,7 +515,7 @@ def run_forever(cfg: dict, args: argparse.Namespace) -> None:
                 last_codex = now
 
             if render_due and limits is not None and codex is not None:
-                status = build_status(cfg, limits, codex, busy_sessions, age)
+                status = build_status(cfg, limits, codex, busy_sessions, age, oc, cx)
                 render(status, cfg, args.widgets, args.status, args.page)
                 last_render = now
 

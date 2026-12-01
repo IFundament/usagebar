@@ -64,18 +64,19 @@ class ActivityTests(unittest.TestCase):
         connection = sqlite3.connect(db)
         connection.execute(
             "create table session_v2 ("
+            "title text, slug text, directory text, "
             "time_archived integer, time_updated integer, "
             "time_busy integer, time_idle integer)"
         )
         now = int(time.time() * 1000)
         rows = [
-            (None, now, now, None),                     # live busy session
-            (None, now - 7_200_000, now - 7_200_000, None),  # abandoned long ago
-            (None, now, now - 100_000, now - 50_000),   # finished
-            (now, now, now, None),                      # archived
+            ("live session", "live", "C:/work/vibebar", None, now, now, None),
+            ("abandoned", "old", "C:/work/old", None, now - 7_200_000, now - 7_200_000, None),
+            ("finished", "done", "C:/work/done", None, now, now - 100_000, now - 50_000),
+            ("archived", "arch", "C:/work/arch", now, now, now, None),
         ]
         connection.executemany(
-            "insert into session_v2 values (?, ?, ?, ?)", rows
+            "insert into session_v2 values (?, ?, ?, ?, ?, ?, ?)", rows
         )
         connection.commit()
         connection.close()
@@ -83,6 +84,13 @@ class ActivityTests(unittest.TestCase):
 
     def test_counts_only_live_sessions(self) -> None:
         self.assertEqual(daemon.opencode_busy(self.make_db()), 1)
+
+    def test_activity_reports_the_newest_session(self) -> None:
+        activity = daemon.opencode_activity(self.make_db())
+        self.assertEqual(activity["busy"], 1)
+        self.assertEqual(activity["state"], "working")
+        self.assertEqual(activity["label"], "live session")
+        self.assertEqual(len(activity["sessions"]), 3)  # archived row filtered out
 
     def test_missing_database_is_idle(self) -> None:
         self.assertEqual(daemon.opencode_busy(Path(tempfile.mkdtemp()) / "nope.db"), 0)
@@ -115,6 +123,15 @@ class ActivityTests(unittest.TestCase):
     def test_missing_codex_sessions(self) -> None:
         cfg = {"codex": {"home": str(Path(tempfile.mkdtemp())), "active_seconds": 90}}
         self.assertIsNone(daemon.codex_age_seconds(cfg))
+
+    def test_codex_activity_states(self) -> None:
+        cfg = {"codex": {"active_seconds": 90}}
+        codex = {"cwd": "C:\\work\\usagebar"}
+        self.assertEqual(daemon.codex_activity(codex, 5, cfg),
+                         {"state": "working", "label": "usagebar"})
+        self.assertEqual(daemon.codex_activity(codex, 600, cfg)["state"], "ready")
+        self.assertEqual(daemon.codex_activity(codex, 7200, cfg)["state"], "idle")
+        self.assertEqual(daemon.codex_activity(None, None, cfg)["label"], "codex")
 
 
 class StatusTests(unittest.TestCase):

@@ -123,6 +123,29 @@ class RenderTests(unittest.TestCase):
         status = vibebar.collect_status(vibebar.DEFAULT_CONFIG, demo=True)
         self.assertEqual(vibebar.render_bar_mtmr(status, "oc:99"), "99 —")
 
+    def test_agent_status_dots(self) -> None:
+        working = vibebar.render_agent_status("OC", {"state": "working", "label": "vibebar"})
+        self.assertIn("\x1b[36m●", working)
+        self.assertTrue(working.endswith("vibebar"))
+
+        ready = vibebar.render_agent_status("CX", {"state": "ready", "label": "usagebar"})
+        self.assertIn("\x1b[32m●", ready)
+
+        idle = vibebar.render_agent_status("CX", {"state": "idle", "label": "usagebar"})
+        self.assertIn("○", idle)
+        self.assertNotIn("\x1b[", idle)
+
+    def test_agent_status_truncates_long_titles(self) -> None:
+        line = vibebar.render_agent_status(
+            "OC", {"state": "working", "label": "a very long session title"}, width=10
+        )
+        self.assertIn("a very lo…", line)
+
+    def test_agent_status_without_label(self) -> None:
+        self.assertEqual(
+            vibebar.render_agent_status("OC", {"state": "idle"}), "OC ○"
+        )
+
     def test_pill_colours(self) -> None:
         # Only codes below 40 are ink; MTMR treats 90-97 as backgrounds, which
         # is what painted a white plate over the digits.

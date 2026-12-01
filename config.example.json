@@ -15,6 +15,7 @@
     "max_width": 240,
     "percent_mode": "remaining",
     "widget_style": "ring",
-    "gauge_width": 12
+    "gauge_width": 12,
+    "agent_label_width": 16
   }
 }
