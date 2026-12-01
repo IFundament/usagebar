@@ -1,0 +1,22 @@
+[
+  {
+    "type": "shellStream",
+    "align": "right",
+    "width": 230,
+    "bordered": true,
+    "refreshInterval": 15,
+    "commandPath": "/usr/bin/python3",
+    "shellArguments": [
+      "__VIBEBAR__/collector/vibebar.py",
+      "--mtmr",
+      "--write"
+    ],
+    "actions": [
+      {
+        "trigger": "singleTap",
+        "action": "openUrl",
+        "url": "file://__HOME__/.vibebar/status.json"
+      }
+    ]
+  }
+]

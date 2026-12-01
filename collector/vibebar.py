@@ -1,0 +1,524 @@
+#!/usr/bin/env python3
+"""VibeBar collector: OpenCode + Codex status for the Touch Bar.
+
+Runs on Windows (development) and macOS (MTMR). Standard library only, so
+there is nothing to install on the Mac beyond Python itself.
+
+Output modes:
+    --mtmr    one compact line for MTMR's shellStream widget
+    --json    full status document
+    --write   also persist the status document to disk
+    --demo    fake data, no keys or logs needed
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+APP = "vibebar"
+VERSION = "0.1.0"
+
+DEFAULT_STATUS = "~/.vibebar/status.json"
+
+DEFAULT_CONFIG: dict[str, Any] = {
+    "opencode": {
+        "base_url": "https://opencode.ai/inference/go",
+        "api_key_env": "OPENCODE_API_KEY",
+        "timeout": 8,
+    },
+    "codex": {
+        "home": "~/.codex",
+        "max_sessions": 5,
+        "active_seconds": 90,
+    },
+    "render": {
+        "max_width": 240,
+    },
+}
+
+
+# --------------------------------------------------------------------------- #
+# small helpers
+# --------------------------------------------------------------------------- #
+
+def expand(value: str | os.PathLike[str]) -> Path:
+    return Path(os.path.expandvars(os.path.expanduser(str(value))))
+
+
+def num(value: Any) -> float | None:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def pct(value: Any) -> str:
+    v = num(value)
+    if v is None:
+        return "—"
+    return f"{max(0, min(999, int(round(v))))}%"
+
+
+def deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
+    merged = dict(base)
+    for key, value in override.items():
+        if isinstance(value, dict) and isinstance(merged.get(key), dict):
+            merged[key] = deep_merge(merged[key], value)
+        else:
+            merged[key] = value
+    return merged
+
+
+def load_config(path: Path | None = None) -> dict[str, Any]:
+    candidates = []
+    if path is not None:
+        candidates.append(expand(path))
+    env_path = os.environ.get("VIBEBAR_CONFIG")
+    if env_path:
+        candidates.append(expand(env_path))
+    candidates.append(Path.home() / ".vibebar" / "config.json")
+
+    for candidate in candidates:
+        if candidate.is_file():
+            try:
+                data = json.loads(candidate.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError) as exc:
+                print(f"vibebar: bad config {candidate}: {exc}", file=sys.stderr)
+                continue
+            if isinstance(data, dict):
+                return deep_merge(DEFAULT_CONFIG, data)
+    return DEFAULT_CONFIG
+
+
+def get_json(url: str, token: str | None = None, timeout: float = 8.0) -> Any:
+    request = urllib.request.Request(
+        url, headers={"User-Agent": f"{APP}/{VERSION}", "Accept": "application/json"}
+    )
+    if token:
+        request.add_header("Authorization", f"Bearer {token}")
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        return json.loads(response.read().decode("utf-8"))
+
+
+def tail_lines(path: Path, max_bytes: int = 1_000_000) -> list[str]:
+    """Last lines of a possibly large file, without loading all of it."""
+    size = path.stat().st_size
+    with path.open("rb") as handle:
+        if size > max_bytes:
+            handle.seek(size - max_bytes)
+            handle.readline()  # drop the partial first line
+        data = handle.read()
+    return data.decode("utf-8", errors="replace").splitlines()
+
+
+def walk_dicts(value: Any):
+    stack = [value]
+    while stack:
+        current = stack.pop()
+        if isinstance(current, dict):
+            yield current
+            stack.extend(current.values())
+        elif isinstance(current, list):
+            stack.extend(current)
+
+
+# --------------------------------------------------------------------------- #
+# OpenCode Go usage
+# --------------------------------------------------------------------------- #
+
+def collect_opencode(cfg: dict[str, Any], demo: bool = False) -> dict[str, Any]:
+    if demo:
+        return {
+            "state": "ok",
+            "windows": {
+                "rolling": {"percent": 12, "status": "ok", "resets_at": None},
+                "weekly": {"percent": 45, "status": "ok", "resets_at": None},
+                "monthly": {"percent": 42, "status": "ok", "resets_at": None},
+            },
+        }
+
+    section = cfg["opencode"]
+    token = os.environ.get(str(section.get("api_key_env", ""))) or section.get("api_key")
+    if not token:
+        return {"state": "no_key"}
+
+    url = str(section["base_url"]).rstrip("/") + "/v1/usage"
+    try:
+        payload = get_json(url, str(token), float(section.get("timeout", 8)))
+    except urllib.error.HTTPError as exc:
+        return {"state": "http_error", "code": exc.code}
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        return {"state": "error", "error": f"{type(exc).__name__}: {exc}"}
+    except json.JSONDecodeError:
+        return {"state": "error", "error": "invalid json"}
+
+    usage = payload.get("usage") if isinstance(payload, dict) else None
+    if not isinstance(usage, dict):
+        return {"state": "error", "error": "no usage in response"}
+
+    windows: dict[str, Any] = {}
+    for name in ("rolling", "weekly", "monthly"):
+        meter = usage.get(name)
+        if isinstance(meter, dict):
+            windows[name] = {
+                "percent": num(meter.get("percent")),
+                "status": meter.get("status") or "ok",
+                "resets_at": meter.get("resetsAt"),
+            }
+    return {"state": "ok", "windows": windows}
+
+
+# --------------------------------------------------------------------------- #
+# Codex session logs
+# --------------------------------------------------------------------------- #
+
+@dataclass
+class CodexSnapshot:
+    windows: list[dict[str, Any]] = field(default_factory=list)
+    plan: str | None = None
+    limit_id: str | None = None
+    total_tokens: int | None = None
+    reached: str | None = None
+    credits: dict[str, Any] | None = None
+
+
+def window_label(minutes: Any) -> str | None:
+    value = num(minutes)
+    if value is None or value <= 0:
+        return None
+    if value % 1440 == 0:
+        return f"{int(value // 1440)}d"
+    if value % 60 == 0:
+        return f"{int(value // 60)}h"
+    return f"{int(value)}m"
+
+
+def find_rate_limits(obj: Any) -> dict[str, Any] | None:
+    for node in walk_dicts(obj):
+        candidate = node.get("rate_limits")
+        if isinstance(candidate, dict) and (
+            "primary" in candidate or "secondary" in candidate
+        ):
+            return candidate
+        if "primary" in node and "secondary" in node:
+            return node
+    return None
+
+
+def parse_rollout(path: Path, max_bytes: int = 1_000_000) -> CodexSnapshot:
+    snapshot = CodexSnapshot()
+    try:
+        lines = tail_lines(path, max_bytes)
+    except OSError:
+        return snapshot
+
+    for line in lines:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            obj = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+
+        limits = find_rate_limits(obj)
+        if limits:
+            windows: list[dict[str, Any]] = []
+            for name in ("primary", "secondary"):
+                window = limits.get(name)
+                if isinstance(window, dict):
+                    resets_at = window.get("resets_at")
+                    resets_in = window.get("resets_in_seconds")
+                    if resets_in is None and isinstance(resets_at, (int, float)):
+                        resets_in = int(resets_at - time.time())
+                    windows.append(
+                        {
+                            "name": name,
+                            "used_percent": num(window.get("used_percent")),
+                            "window_minutes": window.get("window_minutes"),
+                            "window": window_label(window.get("window_minutes")),
+                            "resets_at": resets_at,
+                            "resets_in_seconds": resets_in,
+                        }
+                    )
+            if windows:
+                snapshot.windows = windows
+                if limits.get("plan_type"):
+                    snapshot.plan = limits.get("plan_type")
+                if limits.get("limit_id"):
+                    snapshot.limit_id = limits.get("limit_id")
+                if limits.get("rate_limit_reached_type"):
+                    snapshot.reached = limits.get("rate_limit_reached_type")
+                if isinstance(limits.get("credits"), dict):
+                    snapshot.credits = limits.get("credits")
+
+        for node in walk_dicts(obj):
+            info = node.get("info")
+            if isinstance(info, dict):
+                totals = info.get("total_token_usage")
+                if isinstance(totals, dict) and isinstance(totals.get("total_tokens"), int):
+                    snapshot.total_tokens = totals["total_tokens"]
+    return snapshot
+
+
+def collect_codex(cfg: dict[str, Any], demo: bool = False) -> dict[str, Any]:
+    if demo:
+        return {
+            "state": "ok",
+            "windows": [
+                {
+                    "name": "primary",
+                    "used_percent": 81,
+                    "window_minutes": 300,
+                    "window": "5h",
+                    "resets_at": None,
+                    "resets_in_seconds": 4200,
+                },
+                {
+                    "name": "secondary",
+                    "used_percent": 23,
+                    "window_minutes": 10080,
+                    "window": "7d",
+                    "resets_at": None,
+                    "resets_in_seconds": 300000,
+                },
+            ],
+            "plan": "plus",
+            "limit_id": "codex",
+            "reached": None,
+            "credits": {"has_credits": False, "unlimited": False, "balance": "0"},
+            "total_tokens": 1_284_000,
+            "last_activity_s": 12,
+        }
+
+    section = cfg["codex"]
+    sessions = expand(section["home"]) / "sessions"
+    if not sessions.is_dir():
+        return {"state": "no_data"}
+
+    files = sorted(
+        sessions.glob("**/rollout-*.jsonl"),
+        key=lambda item: item.stat().st_mtime,
+        reverse=True,
+    )
+    if not files:
+        return {"state": "no_data"}
+
+    newest = parse_rollout(files[0])
+    best = newest if newest.windows else None
+
+    if best is None:
+        for candidate in files[1: max(int(section.get("max_sessions", 5)), 1)]:
+            snapshot = parse_rollout(candidate)
+            if snapshot.windows:
+                best = snapshot
+                break
+
+    try:
+        age = int(time.time() - files[0].stat().st_mtime)
+    except OSError:
+        age = None
+
+    state = "ok" if best else "no_limits"
+    return {
+        "state": state,
+        "windows": best.windows if best else [],
+        "plan": (best.plan if best else newest.plan),
+        "limit_id": (best.limit_id if best else newest.limit_id),
+        "reached": (best.reached if best else None),
+        "credits": (best.credits if best else None),
+        "total_tokens": newest.total_tokens,
+        "last_activity_s": age,
+    }
+
+
+# --------------------------------------------------------------------------- #
+# running agents
+# --------------------------------------------------------------------------- #
+
+def running_agents() -> list[str]:
+    found: set[str] = set()
+    try:
+        if os.name == "nt":
+            output = subprocess.run(
+                ["tasklist", "/FO", "CSV", "/NH"],
+                capture_output=True,
+                text=True,
+                timeout=5,
+                check=False,
+            ).stdout
+        else:
+            output = subprocess.run(
+                ["ps", "-axo", "comm="],
+                capture_output=True,
+                text=True,
+                timeout=5,
+                check=False,
+            ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return []
+
+    for line in output.lower().splitlines():
+        for agent in ("codex", "opencode"):
+            if agent in line:
+                found.add(agent)
+    return sorted(found)
+
+
+def collect_activity(cfg: dict[str, Any], codex: dict[str, Any], demo: bool = False) -> dict[str, Any]:
+    if demo:
+        return {"running": ["codex"], "codex_active": True, "codex_idle_s": 12}
+
+    threshold = int(cfg["codex"].get("active_seconds", 90))
+    age = codex.get("last_activity_s")
+    return {
+        "running": running_agents(),
+        "codex_active": isinstance(age, int) and age <= threshold,
+        "codex_idle_s": age,
+    }
+
+
+# --------------------------------------------------------------------------- #
+# rendering
+# --------------------------------------------------------------------------- #
+
+def tightest_window(windows: dict[str, Any]) -> tuple[str, dict[str, Any]] | None:
+    if not windows:
+        return None
+    return max(windows.items(), key=lambda item: item[1].get("percent") or -1)
+
+
+def tightest_codex_window(windows: list[dict[str, Any]]) -> dict[str, Any] | None:
+    if not windows:
+        return None
+    return max(windows, key=lambda item: item.get("used_percent") or -1)
+
+
+def is_rate_limited(status: dict[str, Any]) -> bool:
+    opencode = status.get("opencode") or {}
+    for meter in (opencode.get("windows") or {}).values():
+        if meter.get("status") == "rate-limited" or (meter.get("percent") or 0) >= 100:
+            return True
+    codex = status.get("codex") or {}
+    if codex.get("reached"):
+        return True
+    for window in codex.get("windows") or []:
+        if (window.get("used_percent") or 0) >= 100:
+            return True
+    return False
+
+
+def render_mtmr(status: dict[str, Any], max_width: int = 240) -> str:
+    parts: list[str] = []
+
+    opencode = status.get("opencode") or {}
+    if opencode.get("state") == "ok":
+        tightest = tightest_window(opencode.get("windows") or {})
+        parts.append(f"OC {pct(tightest[1].get('percent'))}" if tightest else "OC —")
+    elif opencode.get("state") == "no_key":
+        parts.append("OC no key")
+    else:
+        parts.append("OC —")
+
+    codex = status.get("codex") or {}
+    tightest_cx = tightest_codex_window(codex.get("windows") or [])
+    if codex.get("state") == "ok" and tightest_cx:
+        parts.append(f"CX {pct(tightest_cx.get('used_percent'))}")
+    else:
+        parts.append("CX —")
+
+    activity = status.get("activity") or {}
+    running = activity.get("running") or []
+    if running:
+        parts.append(f"⚡{len(running)}")
+
+    line = " · ".join(parts)
+    if is_rate_limited(status):
+        line = "⛔ " + line
+    return line[:max_width]
+
+
+def collect_status(cfg: dict[str, Any], demo: bool = False) -> dict[str, Any]:
+    opencode = collect_opencode(cfg, demo=demo)
+    codex = collect_codex(cfg, demo=demo)
+    activity = collect_activity(cfg, codex, demo=demo)
+    return {
+        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "opencode": opencode,
+        "codex": codex,
+        "activity": activity,
+    }
+
+
+# --------------------------------------------------------------------------- #
+# CLI
+# --------------------------------------------------------------------------- #
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog=APP, description=__doc__)
+    parser.add_argument("--config", type=Path, help="path to config.json")
+    parser.add_argument("--demo", action="store_true", help="use fake data")
+    parser.add_argument("--json", action="store_true", help="print full status as JSON")
+    parser.add_argument("--mtmr", action="store_true", help="print MTMR widget line")
+    parser.add_argument(
+        "--write",
+        nargs="?",
+        const=DEFAULT_STATUS,
+        metavar="PATH",
+        help=f"write status JSON (default: {DEFAULT_STATUS})",
+    )
+    parser.add_argument("--watch", type=float, metavar="SECONDS", help="repeat forever")
+    return parser
+
+
+def emit(cfg: dict[str, Any], args: argparse.Namespace) -> str:
+    status = collect_status(cfg, demo=args.demo)
+
+    if args.write:
+        path = expand(args.write)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(
+            json.dumps(status, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+
+    if args.json:
+        return json.dumps(status, ensure_ascii=False, indent=2)
+
+    return render_mtmr(status, int(cfg["render"].get("max_width", 240)))
+
+
+def main(argv: list[str] | None = None) -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        try:
+            sys.stdout.reconfigure(encoding="utf-8")
+        except OSError:
+            pass
+
+    args = build_parser().parse_args(argv)
+    cfg = load_config(args.config)
+
+    if not args.watch:
+        print(emit(cfg, args), flush=True)
+        return 0
+
+    try:
+        while True:
+            print(emit(cfg, args), flush=True)
+            time.sleep(max(args.watch, 1.0))
+    except KeyboardInterrupt:
+        return 130
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,15 @@
+{
+  "opencode": {
+    "base_url": "https://opencode.ai/inference/go",
+    "api_key_env": "OPENCODE_API_KEY",
+    "timeout": 8
+  },
+  "codex": {
+    "home": "~/.codex",
+    "max_sessions": 5,
+    "active_seconds": 90
+  },
+  "render": {
+    "max_width": 240
+  }
+}
