@@ -84,6 +84,35 @@ class RenderTests(unittest.TestCase):
             vibebar.render_agent_mtmr(status, "cx"), "CX 5h 19% 7d 77%"
         )
 
+    def test_bar_widgets(self) -> None:
+        status = vibebar.collect_status(vibebar.DEFAULT_CONFIG, demo=True)
+        self.assertEqual(
+            vibebar.render_bar_mtmr(status, "oc:5h"), "5h ███████░ 88%"
+        )
+        self.assertEqual(
+            vibebar.render_bar_mtmr(status, "oc:30d"), "30d █████░░░ 58%"
+        )
+        self.assertEqual(
+            vibebar.render_bar_mtmr(status, "cx:7d"), "7d ██████░░ 77%"
+        )
+
+    def test_bar_widgets_respect_used_mode(self) -> None:
+        status = vibebar.collect_status(vibebar.DEFAULT_CONFIG, demo=True)
+        self.assertEqual(
+            vibebar.render_bar_mtmr(status, "cx:5h", percent_mode="used"),
+            "5h ██████░░ 81%",
+        )
+
+    def test_bar_unknown_window(self) -> None:
+        status = vibebar.collect_status(vibebar.DEFAULT_CONFIG, demo=True)
+        self.assertEqual(vibebar.render_bar_mtmr(status, "oc:99"), "99 —")
+
+    def test_bar_text(self) -> None:
+        self.assertEqual(vibebar.bar_text(100, 4), "████")
+        self.assertEqual(vibebar.bar_text(0, 4), "░░░░")
+        self.assertEqual(vibebar.bar_text(None, 4), "░░░░")
+        self.assertEqual(vibebar.bar_text(50, 4), "██░░")
+
     def test_used_mode_shows_consumption(self) -> None:
         status = vibebar.collect_status(vibebar.DEFAULT_CONFIG, demo=True)
         line = vibebar.render_mtmr(status, percent_mode="used")

@@ -36,6 +36,8 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "base_url": "https://opencode.ai/inference/go",
         "api_key_env": "OPENCODE_API_KEY",
         "timeout": 8,
+        "cache_seconds": 12,
+        "cache_file": "~/.vibebar/usage-cache.json",
     },
     "codex": {
         "home": "~/.codex",
@@ -45,6 +47,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "render": {
         "max_width": 240,
         "percent_mode": "remaining",
+        "bar_width": 8,
     },
 }
 
@@ -71,13 +74,20 @@ def pct(value: Any) -> str:
     return f"{max(0, min(999, int(round(v))))}%"
 
 
-def display_percent(used: Any, mode: str = "remaining") -> str:
-    """Turn an API 'used' percentage into what the widget shows."""
+def display_value(used: Any, mode: str = "remaining") -> float | None:
     value = num(used)
     if value is None:
-        return "—"
+        return None
     shown = 100.0 - value if mode == "remaining" else value
-    return f"{max(0, min(100, int(round(shown))))}%"
+    return max(0.0, min(100.0, shown))
+
+
+def display_percent(used: Any, mode: str = "remaining") -> str:
+    """Turn an API 'used' percentage into what the widget shows."""
+    shown = display_value(used, mode)
+    if shown is None:
+        return "—"
+    return f"{int(round(shown))}%"
 
 
 def deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
@@ -147,6 +157,36 @@ def walk_dicts(value: Any):
 # OpenCode Go usage
 # --------------------------------------------------------------------------- #
 
+def read_usage_cache(path: Path, ttl: float) -> dict[str, Any] | None:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    try:
+        age = time.time() - float(data.get("cached_at", 0))
+    except (TypeError, ValueError):
+        return None
+    if age < 0 or age > ttl:
+        return None
+    result = data.get("result")
+    return result if isinstance(result, dict) else None
+
+
+def write_usage_cache(path: Path, result: dict[str, Any]) -> None:
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = path.with_suffix(path.suffix + ".tmp")
+        temporary.write_text(
+            json.dumps({"cached_at": time.time(), "result": result}),
+            encoding="utf-8",
+        )
+        os.replace(temporary, path)
+    except OSError:
+        pass
+
+
 def collect_opencode(cfg: dict[str, Any], demo: bool = False) -> dict[str, Any]:
     if demo:
         return {
@@ -159,6 +199,13 @@ def collect_opencode(cfg: dict[str, Any], demo: bool = False) -> dict[str, Any]:
         }
 
     section = cfg["opencode"]
+    cache_ttl = float(section.get("cache_seconds", 12))
+    cache_path = expand(section.get("cache_file", "~/.vibebar/usage-cache.json"))
+    if cache_ttl > 0:
+        cached = read_usage_cache(cache_path, cache_ttl)
+        if cached is not None:
+            return cached
+
     token = os.environ.get(str(section.get("api_key_env", ""))) or section.get("api_key")
     if not token:
         return {"state": "no_key"}
@@ -193,7 +240,10 @@ def collect_opencode(cfg: dict[str, Any], demo: bool = False) -> dict[str, Any]:
                 "status": meter.get("status") or "ok",
                 "resets_at": meter.get("resetsAt"),
             }
-    return {"state": "ok", "windows": windows}
+    result = {"state": "ok", "windows": windows}
+    if cache_ttl > 0:
+        write_usage_cache(cache_path, result)
+    return result
 
 
 # --------------------------------------------------------------------------- #
@@ -495,6 +545,67 @@ def render_agent_mtmr(
     return line[:max_width]
 
 
+FULL = "█"
+EMPTY = "░"
+
+
+def bar_text(value: float | None, width: int) -> str:
+    width = max(1, int(width))
+    if value is None:
+        return EMPTY * width
+    ratio = max(0.0, min(100.0, value)) / 100.0
+    filled = int(round(ratio * width))
+    return FULL * filled + EMPTY * (width - filled)
+
+
+def render_bar_mtmr(
+    status: dict[str, Any],
+    spec: str,
+    percent_mode: str = "remaining",
+    bar_width: int = 8,
+    max_width: int = 240,
+) -> str:
+    agent, _, wanted = spec.partition(":")
+    wanted = wanted or agent
+    used: Any = None
+    label: str | None = None
+    limited = False
+
+    if agent == "oc":
+        opencode = status.get("opencode") or {}
+        if opencode.get("state") != "ok":
+            return f"{wanted} —"[:max_width]
+        for name, meter in (opencode.get("windows") or {}).items():
+            display_label = OPENCODE_LABELS.get(name, name)
+            if wanted in (name, display_label):
+                used = meter.get("percent")
+                label = display_label
+                limited = (
+                    meter.get("status") == "rate-limited" or (num(used) or 0) >= 100
+                )
+                break
+    elif agent == "cx":
+        codex = status.get("codex") or {}
+        if codex.get("state") != "ok":
+            return f"{wanted} —"[:max_width]
+        for window in codex.get("windows") or []:
+            display_label = window.get("window") or window.get("name")
+            if wanted in (window.get("name"), display_label):
+                used = window.get("used_percent")
+                label = display_label
+                limited = bool(codex.get("reached")) or (num(used) or 0) >= 100
+                break
+
+    if label is None:
+        return f"{wanted} —"[:max_width]
+
+    shown = display_value(used, percent_mode)
+    line = f"{label} {bar_text(shown, bar_width)} {display_percent(used, percent_mode)}"
+    if limited:
+        line = "⛔ " + line
+    return line[:max_width]
+
+
 def collect_status(cfg: dict[str, Any], demo: bool = False) -> dict[str, Any]:
     opencode = collect_opencode(cfg, demo=demo)
     codex = collect_codex(cfg, demo=demo)
@@ -520,9 +631,8 @@ def build_parser() -> argparse.ArgumentParser:
         "--mtmr",
         nargs="?",
         const="all",
-        choices=["all", "oc", "cx"],
-        metavar="AGENT",
-        help="print an MTMR widget line: all (default), oc, or cx",
+        metavar="SPEC",
+        help="MTMR line: all | oc | cx | oc:5h | oc:7d | oc:30d | cx:5h | cx:7d",
     )
     parser.add_argument(
         "--write",
@@ -550,7 +660,10 @@ def emit(cfg: dict[str, Any], args: argparse.Namespace) -> str:
 
     percent_mode = str(cfg["render"].get("percent_mode", "remaining"))
     max_width = int(cfg["render"].get("max_width", 240))
+    bar_width = int(cfg["render"].get("bar_width", 8))
     mode = args.mtmr or "all"
+    if ":" in mode:
+        return render_bar_mtmr(status, mode, percent_mode, bar_width, max_width)
     if mode in ("oc", "cx"):
         return render_agent_mtmr(status, mode, percent_mode, max_width)
     return render_mtmr(status, max_width, percent_mode)

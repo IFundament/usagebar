@@ -2,14 +2,54 @@
   {
     "type": "shellStream",
     "align": "left",
-    "width": 185,
-    "bordered": true,
+    "width": 120,
+    "bordered": false,
     "refreshInterval": 15,
     "commandPath": "/usr/bin/python3",
     "shellArguments": [
       "__VIBEBAR__/collector/vibebar.py",
       "--mtmr",
-      "oc",
+      "oc:5h"
+    ],
+    "actions": [
+      {
+        "trigger": "singleTap",
+        "action": "openUrl",
+        "url": "file://__HOME__/.vibebar/status.json"
+      }
+    ]
+  },
+  {
+    "type": "shellStream",
+    "align": "left",
+    "width": 120,
+    "bordered": false,
+    "refreshInterval": 15,
+    "commandPath": "/usr/bin/python3",
+    "shellArguments": [
+      "__VIBEBAR__/collector/vibebar.py",
+      "--mtmr",
+      "oc:7d"
+    ],
+    "actions": [
+      {
+        "trigger": "singleTap",
+        "action": "openUrl",
+        "url": "file://__HOME__/.vibebar/status.json"
+      }
+    ]
+  },
+  {
+    "type": "shellStream",
+    "align": "left",
+    "width": 125,
+    "bordered": false,
+    "refreshInterval": 15,
+    "commandPath": "/usr/bin/python3",
+    "shellArguments": [
+      "__VIBEBAR__/collector/vibebar.py",
+      "--mtmr",
+      "oc:30d",
       "--write"
     ],
     "actions": [
@@ -23,14 +63,34 @@
   {
     "type": "shellStream",
     "align": "right",
-    "width": 145,
-    "bordered": true,
+    "width": 120,
+    "bordered": false,
     "refreshInterval": 15,
     "commandPath": "/usr/bin/python3",
     "shellArguments": [
       "__VIBEBAR__/collector/vibebar.py",
       "--mtmr",
-      "cx"
+      "cx:5h"
+    ],
+    "actions": [
+      {
+        "trigger": "singleTap",
+        "action": "openUrl",
+        "url": "file://__HOME__/.vibebar/status.json"
+      }
+    ]
+  },
+  {
+    "type": "shellStream",
+    "align": "right",
+    "width": 120,
+    "bordered": false,
+    "refreshInterval": 15,
+    "commandPath": "/usr/bin/python3",
+    "shellArguments": [
+      "__VIBEBAR__/collector/vibebar.py",
+      "--mtmr",
+      "cx:7d"
     ],
     "actions": [
       {
