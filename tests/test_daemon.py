@@ -157,13 +157,13 @@ class RenderTests(unittest.TestCase):
         widgets, status_file, page = self.render(STATUS)
 
         payload = json.loads((widgets / "oc-5h.txt").read_text(encoding="utf-8"))
-        self.assertEqual(payload["title"], "88%")
+        self.assertEqual(payload["title"], "88%\u00a0")
         png = base64.b64decode(payload["image"]["base64"])
         self.assertEqual(png[:8], b"\x89PNG\r\n\x1a\n")
-        self.assertEqual(struct.unpack(">II", png[16:24]), (47, 5))
+        self.assertEqual(struct.unpack(">II", png[16:24]), (47, 8))
 
         low = json.loads((widgets / "cx-5h.txt").read_text(encoding="utf-8"))
-        self.assertEqual(low["title"], "19%")
+        self.assertEqual(low["title"], "19%\u00a0")
         self.assertFalse((widgets / "activity.txt").exists())
         self.assertTrue(json.loads(status_file.read_text(encoding="utf-8"))["opencode"])
         html = page.read_text(encoding="utf-8")

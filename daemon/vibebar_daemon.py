@@ -343,7 +343,9 @@ def render(status: dict, cfg: dict, widgets: Path, status_file: Path, page: Path
         if label is None:
             title, remaining = "—", None
         else:
-            title = vibebar.display_percent(used, percent_mode)
+            # The stack keeps 1pt between items, so a trailing non-breaking
+            # space is what separates one window group from the next.
+            title = vibebar.display_percent(used, percent_mode) + "\u00a0"
             remaining = vibebar.display_value(used, "remaining")
         payload = meter.widget_payload(title, remaining, meter_style, segments)
         write_atomic(widgets / f"{spec.replace(':', '-')}.txt", payload + "\n")

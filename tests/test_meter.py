@@ -63,7 +63,7 @@ class RampTests(unittest.TestCase):
 class MeterTests(unittest.TestCase):
     def test_shape(self) -> None:
         width, height, _, _ = decode(meter.meter_png(100))
-        self.assertEqual((width, height), (47, 5))
+        self.assertEqual((width, height), (47, 8))
 
     def test_full_meter_is_all_fill(self) -> None:
         fill = meter.ramp_colour(0)
@@ -88,7 +88,7 @@ class MeterTests(unittest.TestCase):
 
     def test_continuous_style_is_one_capsule(self) -> None:
         width, height, _, _ = decode(meter.meter_png(60, style="continuous"))
-        self.assertEqual((width, height), (47, 5))
+        self.assertEqual((width, height), (47, 8))
         fill = meter.ramp_colour(40)
         columns = {x for x, _, (r, g, b, a) in pixels(
             meter.meter_png(60, style="continuous")) if a == 255 and (r, g, b) == fill}

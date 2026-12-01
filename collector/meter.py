@@ -116,7 +116,7 @@ def _downsample(buf: list[tuple[int, int, int, int]], width: int, height: int
 
 
 def meter_png(remaining: float | None, style: str = "continuous", segments: int = 7,
-              segment: float = 5, gap: float = 2, height: float = 5,
+              segment: float = 5, gap: float = 2, height: float = 8,
               radius: float = 1) -> bytes:
     """Render the meter for a *remaining* percentage."""
     segments = max(1, int(segments))
@@ -163,9 +163,10 @@ def meter_png(remaining: float | None, style: str = "continuous", segments: int 
 
 
 def widget_payload(title: str, remaining: float | None, style: str = "continuous",
-                   segments: int = 7) -> str:
+                   segments: int = 7, height: float = 8) -> str:
     """The JSON MTMR's shell widget understands: title plus meter image."""
-    png = meter_png(remaining, style=style, segments=segments)
+    png = meter_png(remaining, style=style, segments=segments,
+                    height=height)
     return json.dumps(
         {"title": title, "image": {"base64": base64.b64encode(png).decode("ascii")}},
         ensure_ascii=False,
