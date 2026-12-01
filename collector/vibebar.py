@@ -47,7 +47,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "render": {
         "max_width": 240,
         "percent_mode": "remaining",
-        "bar_width": 8,
+        "bar_width": 0,
     },
 }
 
@@ -572,7 +572,7 @@ def render_bar_mtmr(
     status: dict[str, Any],
     spec: str,
     percent_mode: str = "remaining",
-    bar_width: int = 8,
+    bar_width: int = 0,
     max_width: int = 240,
     ansi: bool = False,
 ) -> str:
@@ -580,7 +580,6 @@ def render_bar_mtmr(
     wanted = wanted or agent
     used: Any = None
     label: str | None = None
-    limited = False
 
     if agent == "oc":
         opencode = status.get("opencode") or {}
@@ -591,9 +590,6 @@ def render_bar_mtmr(
             if wanted in (name, display_label):
                 used = meter.get("percent")
                 label = display_label
-                limited = (
-                    meter.get("status") == "rate-limited" or (num(used) or 0) >= 100
-                )
                 break
     elif agent == "cx":
         codex = status.get("codex") or {}
@@ -604,16 +600,20 @@ def render_bar_mtmr(
             if wanted in (window.get("name"), display_label):
                 used = window.get("used_percent")
                 label = display_label
-                limited = bool(codex.get("reached")) or (num(used) or 0) >= 100
                 break
 
     if label is None:
         return f"{wanted} —"[:max_width]
 
     shown = display_value(used, percent_mode)
-    line = f"{label} {bar_text(shown, bar_width)} {display_percent(used, percent_mode)}"
-    if limited:
-        line = "⛔ " + line
+    percent = display_percent(used, percent_mode)
+    if bar_width > 0:
+        line = f"{label} {bar_text(shown, bar_width)} {percent}"
+    else:
+        # The Touch Bar draws a block glyph at the full 15pt width, so eight of
+        # them are wider than the widget and push the percentage out of view.
+        # The bar stays on the status page; the widget shows the number.
+        line = f"{label} {percent}"
     line = line[:max_width]
     if ansi:
         # Always colour by what is left, even when the widget shows consumption.
@@ -677,7 +677,7 @@ def emit(cfg: dict[str, Any], args: argparse.Namespace) -> str:
 
     percent_mode = str(cfg["render"].get("percent_mode", "remaining"))
     max_width = int(cfg["render"].get("max_width", 240))
-    bar_width = int(cfg["render"].get("bar_width", 8))
+    bar_width = int(cfg["render"].get("bar_width", 0))
     mode = args.mtmr or "all"
     if ":" in mode:
         return render_bar_mtmr(status, mode, percent_mode, bar_width, max_width)

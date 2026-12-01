@@ -84,22 +84,24 @@ class RenderTests(unittest.TestCase):
             vibebar.render_agent_mtmr(status, "cx"), "CX 5h 19% 7d 77%"
         )
 
-    def test_bar_widgets(self) -> None:
+    def test_compact_widgets(self) -> None:
+        status = vibebar.collect_status(vibebar.DEFAULT_CONFIG, demo=True)
+        # The Touch Bar widget shows the number only: block glyphs are full
+        # width at 15pt and push the percentage out of a narrow widget.
+        self.assertEqual(vibebar.render_bar_mtmr(status, "oc:5h"), "5h 88%")
+        self.assertEqual(vibebar.render_bar_mtmr(status, "oc:30d"), "30d 58%")
+        self.assertEqual(vibebar.render_bar_mtmr(status, "cx:7d"), "7d 77%")
+
+    def test_widgets_can_still_draw_a_bar(self) -> None:
         status = vibebar.collect_status(vibebar.DEFAULT_CONFIG, demo=True)
         self.assertEqual(
-            vibebar.render_bar_mtmr(status, "oc:5h"), "5h ███████░ 88%"
-        )
-        self.assertEqual(
-            vibebar.render_bar_mtmr(status, "oc:30d"), "30d █████░░░ 58%"
-        )
-        self.assertEqual(
-            vibebar.render_bar_mtmr(status, "cx:7d"), "7d ██████░░ 77%"
+            vibebar.render_bar_mtmr(status, "oc:5h", bar_width=8), "5h ███████░ 88%"
         )
 
     def test_bar_widgets_respect_used_mode(self) -> None:
         status = vibebar.collect_status(vibebar.DEFAULT_CONFIG, demo=True)
         self.assertEqual(
-            vibebar.render_bar_mtmr(status, "cx:5h", percent_mode="used"),
+            vibebar.render_bar_mtmr(status, "cx:5h", percent_mode="used", bar_width=8),
             "5h ██████░░ 81%",
         )
 
@@ -107,16 +109,16 @@ class RenderTests(unittest.TestCase):
         status = vibebar.collect_status(vibebar.DEFAULT_CONFIG, demo=True)
         self.assertEqual(
             vibebar.render_bar_mtmr(status, "oc:5h", ansi=True),
-            "\x1b[32m5h ███████░ 88%\x1b[0m",
+            "\x1b[32m5h 88%\x1b[0m",
         )
         self.assertEqual(
             vibebar.render_bar_mtmr(status, "cx:5h", ansi=True),
-            "\x1b[33m5h ██░░░░░░ 19%\x1b[0m",
+            "\x1b[33m5h 19%\x1b[0m",
         )
         # "used" mode changes the number but not the colour logic.
         self.assertEqual(
             vibebar.render_bar_mtmr(status, "cx:5h", percent_mode="used", ansi=True),
-            "\x1b[33m5h ██████░░ 81%\x1b[0m",
+            "\x1b[33m5h 81%\x1b[0m",
         )
 
     def test_ansi_colour_thresholds(self) -> None:

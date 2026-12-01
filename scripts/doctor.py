@@ -148,10 +148,20 @@ def check_mtmr(report: Report) -> None:
             PID_FILE_HINT,
         )
 
-    if len(icons) == 2:
-        report.ok("preset has the two agent icons")
+    if len(icons) == 2 and all(
+        (item.get("image") or {}).get("base64") for item in icons
+    ):
+        report.ok("preset has both agent logos")
+    elif len(icons) == 2:
+        report.warn("preset icons are not embedded PNGs", PID_FILE_HINT)
     else:
         report.warn(f"preset has {len(icons)} icon widget(s), expected 2")
+
+    escapes = [item for item in items if item.get("type") == "escape"]
+    if escapes:
+        report.ok("preset has an escape button to leave the bar")
+    else:
+        report.warn("no escape widget — there is no way back to the system bar")
 
     raw = json.dumps(items)
     if "__HOME__" in raw or "__VIBEBAR__" in raw:
@@ -206,6 +216,10 @@ def check_config(report: Report) -> None:
             )
         else:
             report.ok(f"OpenCode key is set ({key[:7]}…, {len(key)} chars)")
+
+        mode = (data.get("render") or {}).get("percent_mode", "remaining")
+        meaning = "shows what is left" if mode == "remaining" else "shows what was spent"
+        report.ok(f"percent_mode = {mode} ({meaning})")
 
     if CODEX_HOME.is_dir():
         report.ok(f"Codex home found: {CODEX_HOME}")
