@@ -339,9 +339,12 @@ def render(status: dict, cfg: dict, widgets: Path, status_file: Path, page: Path
     max_width = int(cfg["render"].get("max_width", 240))
 
     for spec in WIDGET_SPECS:
-        title = vibebar.render_bar_mtmr(status, spec, percent_mode, 0, max_width)
-        _, used = vibebar.window_values(status, spec)
-        remaining = vibebar.display_value(used, "remaining")
+        label, used = vibebar.window_values(status, spec)
+        if label is None:
+            title, remaining = "—", None
+        else:
+            title = vibebar.display_percent(used, percent_mode)
+            remaining = vibebar.display_value(used, "remaining")
         payload = meter.widget_payload(title, remaining, meter_style, segments)
         write_atomic(widgets / f"{spec.replace(':', '-')}.txt", payload + "\n")
 

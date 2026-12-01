@@ -11,8 +11,22 @@
     "bordered": false,
     "title": "",
     "image": {
-      "base64": "iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAABdklEQVR42mP4//8/Ay0xKYrr/0PAbyCOpaYFbkD8DWr4NSB+CmW/AmI9SiyQAOJ3UMPeA7E5ELMAMRMQhwDxd6jcOSDmIsUCZiDeDtX8D4gTkeQ+QcWdoPwp/xGgE4gZCVmQAw1jENgAtQxZfiKSgSBfSUFd/wAqBvKVIy4LPkIV3QBiSTxBBwqmPUgWHQNidiDWgVoKAnewWQBzOcjVXkDsQCACtYD4CZJFPVBxEPiFzwIeKH2LyKSYDMR/oHrYaGEBDNvTygfoeOAtYKK1BQz0suAyiQbzkWrBcSINtoUWhv9IsSAWqbzBheWhORY5ozHhswC5GNbEYzAnEO9AMvgktKgAlbZfoGJXcRV2YVDbQeAUVCNMDlRSLkIyGFSyKkPD/iVU7Ct6HYHNhSBvTkAyqAtJ7gdULBTKX46kLpeY4hoZCwDxTajmz9CajQtamqYg+XQrmk9JrjKNofECAg+B+A2U/QgaRFSr9LOQKn0fWrQqyMIAfZdS2BU5zhwAAAAASUVORK5CYII="
+      "base64": "iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAAUElEQVR42mMQFhD4T0vMMGoB2RZUVVaShEm2gFQwuC3AFSxUs4ASNYPDAiMDA6yYahZERURgxaMWDCMLZkyfjhUPnaKCJhbQvLgerTLpZgEAovgngdrmLKEAAAAASUVORK5CYII="
     },
+    "actions": [
+      {
+        "trigger": "singleTap",
+        "action": "openUrl",
+        "url": "file://__HOME__/.vibebar/status.html"
+      }
+    ]
+  },
+  {
+    "type": "staticButton",
+    "align": "left",
+    "width": 26,
+    "bordered": false,
+    "title": "5h",
     "actions": [
       {
         "trigger": "singleTap",
@@ -24,12 +38,26 @@
   {
     "type": "shellScriptTitledButton",
     "align": "left",
-    "width": 120,
+    "width": 92,
     "bordered": false,
     "refreshInterval": 5,
     "source": {
-      "inline": "f=\"$HOME/.vibebar/widgets/oc-5h.txt\"; [ -f \"$f\" ] && cat \"$f\" || echo \"вЂ¦\""
+      "inline": "f=\"$HOME/.vibebar/widgets/oc-5h.txt\"; [ -f \"$f\" ] && cat \"$f\" || echo \"…\""
     },
+    "actions": [
+      {
+        "trigger": "singleTap",
+        "action": "openUrl",
+        "url": "file://__HOME__/.vibebar/status.html"
+      }
+    ]
+  },
+  {
+    "type": "staticButton",
+    "align": "left",
+    "width": 26,
+    "bordered": false,
+    "title": "7d",
     "actions": [
       {
         "trigger": "singleTap",
@@ -41,12 +69,26 @@
   {
     "type": "shellScriptTitledButton",
     "align": "left",
-    "width": 120,
+    "width": 92,
     "bordered": false,
     "refreshInterval": 5,
     "source": {
-      "inline": "f=\"$HOME/.vibebar/widgets/oc-7d.txt\"; [ -f \"$f\" ] && cat \"$f\" || echo \"вЂ¦\""
+      "inline": "f=\"$HOME/.vibebar/widgets/oc-7d.txt\"; [ -f \"$f\" ] && cat \"$f\" || echo \"…\""
     },
+    "actions": [
+      {
+        "trigger": "singleTap",
+        "action": "openUrl",
+        "url": "file://__HOME__/.vibebar/status.html"
+      }
+    ]
+  },
+  {
+    "type": "staticButton",
+    "align": "left",
+    "width": 34,
+    "bordered": false,
+    "title": "30d",
     "actions": [
       {
         "trigger": "singleTap",
@@ -58,11 +100,11 @@
   {
     "type": "shellScriptTitledButton",
     "align": "left",
-    "width": 128,
+    "width": 92,
     "bordered": false,
     "refreshInterval": 5,
     "source": {
-      "inline": "f=\"$HOME/.vibebar/widgets/oc-30d.txt\"; [ -f \"$f\" ] && cat \"$f\" || echo \"вЂ¦\""
+      "inline": "f=\"$HOME/.vibebar/widgets/oc-30d.txt\"; [ -f \"$f\" ] && cat \"$f\" || echo \"…\""
     },
     "actions": [
       {
@@ -90,14 +132,11 @@
     ]
   },
   {
-    "type": "shellScriptTitledButton",
+    "type": "staticButton",
     "align": "right",
-    "width": 120,
+    "width": 26,
     "bordered": false,
-    "refreshInterval": 5,
-    "source": {
-      "inline": "f=\"$HOME/.vibebar/widgets/cx-5h.txt\"; [ -f \"$f\" ] && cat \"$f\" || echo \"вЂ¦\""
-    },
+    "title": "5h",
     "actions": [
       {
         "trigger": "singleTap",
@@ -109,11 +148,42 @@
   {
     "type": "shellScriptTitledButton",
     "align": "right",
-    "width": 120,
+    "width": 92,
     "bordered": false,
     "refreshInterval": 5,
     "source": {
-      "inline": "f=\"$HOME/.vibebar/widgets/cx-7d.txt\"; [ -f \"$f\" ] && cat \"$f\" || echo \"вЂ¦\""
+      "inline": "f=\"$HOME/.vibebar/widgets/cx-5h.txt\"; [ -f \"$f\" ] && cat \"$f\" || echo \"…\""
+    },
+    "actions": [
+      {
+        "trigger": "singleTap",
+        "action": "openUrl",
+        "url": "file://__HOME__/.vibebar/status.html"
+      }
+    ]
+  },
+  {
+    "type": "staticButton",
+    "align": "right",
+    "width": 26,
+    "bordered": false,
+    "title": "7d",
+    "actions": [
+      {
+        "trigger": "singleTap",
+        "action": "openUrl",
+        "url": "file://__HOME__/.vibebar/status.html"
+      }
+    ]
+  },
+  {
+    "type": "shellScriptTitledButton",
+    "align": "right",
+    "width": 92,
+    "bordered": false,
+    "refreshInterval": 5,
+    "source": {
+      "inline": "f=\"$HOME/.vibebar/widgets/cx-7d.txt\"; [ -f \"$f\" ] && cat \"$f\" || echo \"…\""
     },
     "actions": [
       {
