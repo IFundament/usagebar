@@ -10,6 +10,7 @@
     "active_seconds": 90
   },
   "render": {
-    "max_width": 240
+    "max_width": 240,
+    "percent_mode": "remaining"
   }
 }

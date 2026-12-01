@@ -44,6 +44,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     },
     "render": {
         "max_width": 240,
+        "percent_mode": "remaining",
     },
 }
 
@@ -68,6 +69,15 @@ def pct(value: Any) -> str:
     if v is None:
         return "—"
     return f"{max(0, min(999, int(round(v))))}%"
+
+
+def display_percent(used: Any, mode: str = "remaining") -> str:
+    """Turn an API 'used' percentage into what the widget shows."""
+    value = num(used)
+    if value is None:
+        return "—"
+    shown = 100.0 - value if mode == "remaining" else value
+    return f"{max(0, min(100, int(round(shown))))}%"
 
 
 def deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
@@ -419,13 +429,19 @@ def is_rate_limited(status: dict[str, Any]) -> bool:
     return False
 
 
-def render_mtmr(status: dict[str, Any], max_width: int = 240) -> str:
+def render_mtmr(
+    status: dict[str, Any], max_width: int = 240, percent_mode: str = "remaining"
+) -> str:
     parts: list[str] = []
 
     opencode = status.get("opencode") or {}
     if opencode.get("state") == "ok":
         tightest = tightest_window(opencode.get("windows") or {})
-        parts.append(f"OC {pct(tightest[1].get('percent'))}" if tightest else "OC —")
+        parts.append(
+            f"OC {display_percent(tightest[1].get('percent'), percent_mode)}"
+            if tightest
+            else "OC —"
+        )
     elif opencode.get("state") == "no_key":
         parts.append("OC no key")
     else:
@@ -434,7 +450,7 @@ def render_mtmr(status: dict[str, Any], max_width: int = 240) -> str:
     codex = status.get("codex") or {}
     tightest_cx = tightest_codex_window(codex.get("windows") or [])
     if codex.get("state") == "ok" and tightest_cx:
-        parts.append(f"CX {pct(tightest_cx.get('used_percent'))}")
+        parts.append(f"CX {display_percent(tightest_cx.get('used_percent'), percent_mode)}")
     else:
         parts.append("CX —")
 
@@ -495,7 +511,11 @@ def emit(cfg: dict[str, Any], args: argparse.Namespace) -> str:
     if args.json:
         return json.dumps(status, ensure_ascii=False, indent=2)
 
-    return render_mtmr(status, int(cfg["render"].get("max_width", 240)))
+    return render_mtmr(
+        status,
+        int(cfg["render"].get("max_width", 240)),
+        str(cfg["render"].get("percent_mode", "remaining")),
+    )
 
 
 def main(argv: list[str] | None = None) -> int:

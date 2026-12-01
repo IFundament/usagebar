@@ -73,7 +73,19 @@ class RenderTests(unittest.TestCase):
         status = vibebar.collect_status(cfg, demo=True)
         line = vibebar.render_mtmr(status)
 
+        self.assertEqual(line, "OC 55% · CX 19% · ⚡1")
+
+    def test_used_mode_shows_consumption(self) -> None:
+        status = vibebar.collect_status(vibebar.DEFAULT_CONFIG, demo=True)
+        line = vibebar.render_mtmr(status, percent_mode="used")
         self.assertEqual(line, "OC 45% · CX 81% · ⚡1")
+
+    def test_display_percent(self) -> None:
+        self.assertEqual(vibebar.display_percent(41, "remaining"), "59%")
+        self.assertEqual(vibebar.display_percent(0, "remaining"), "100%")
+        self.assertEqual(vibebar.display_percent(100, "remaining"), "0%")
+        self.assertEqual(vibebar.display_percent(41, "used"), "41%")
+        self.assertEqual(vibebar.display_percent(None, "remaining"), "—")
 
     def test_missing_everything_is_still_one_line(self) -> None:
         status = {
