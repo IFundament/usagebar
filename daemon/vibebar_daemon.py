@@ -294,7 +294,7 @@ def status_page(status: dict) -> str:
     running = activity.get("running") or []
     chips = []
     chips.append(
-        '<span class="chip live">⚡ working: ' + html.escape(", ".join(running)) + "</span>"
+        '<span class="chip live">working: ' + html.escape(", ".join(running)) + "</span>"
         if running
         else '<span class="chip">idle</span>'
     )
@@ -341,12 +341,6 @@ def render(status: dict, cfg: dict, widgets: Path, status_file: Path, page: Path
             status, spec, percent_mode, bar_width, max_width, ansi=True
         )
         write_atomic(widgets / f"{spec.replace(':', '-')}.txt", line + "\n")
-
-    activity = status.get("activity") or {}
-    active = int(activity.get("opencode_busy") or 0) + int(
-        bool(activity.get("codex_active"))
-    )
-    write_atomic(widgets / "activity.txt", f"⚡{active}" if active else "")
 
     combined = vibebar.render_mtmr(status, max_width, percent_mode)
     write_atomic(widgets / "all.txt", combined + "\n")

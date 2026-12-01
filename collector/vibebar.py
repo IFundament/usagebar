@@ -518,10 +518,6 @@ def render_mtmr(
     codex, cx_limited = _codex_segment(status, percent_mode)
 
     parts = [opencode, codex]
-    running = (status.get("activity") or {}).get("running") or []
-    if running:
-        parts.append(f"⚡{len(running)}")
-
     line = " · ".join(parts)
     if oc_limited or cx_limited:
         line = "⛔ " + line

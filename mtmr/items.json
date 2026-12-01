@@ -52,23 +52,6 @@
   },
   {
     "type": "shellScriptTitledButton",
-    "align": "center",
-    "width": 44,
-    "bordered": false,
-    "refreshInterval": 5,
-    "source": {
-      "inline": "cat \"$HOME/.vibebar/widgets/activity.txt\" 2>/dev/null"
-    },
-    "actions": [
-      {
-        "trigger": "singleTap",
-        "action": "openUrl",
-        "url": "file://__HOME__/.vibebar/status.html"
-      }
-    ]
-  },
-  {
-    "type": "shellScriptTitledButton",
     "align": "right",
     "width": 110,
     "bordered": false,

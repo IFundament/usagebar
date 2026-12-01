@@ -45,6 +45,7 @@ if [ ! -d "/Applications/MTMR.app" ]; then
 fi
 
 mkdir -p "$DEST" "$STATE/widgets" "$HOME/Library/LaunchAgents"
+rm -f "$STATE/widgets/activity.txt"
 chmod +x "$ROOT/collector/vibebar.py" "$ROOT/daemon/vibebar_daemon.py"
 
 if [ -f "$ITEMS" ]; then

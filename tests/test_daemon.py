@@ -162,7 +162,7 @@ class RenderTests(unittest.TestCase):
             (widgets / "cx-5h.txt").read_text(encoding="utf-8"),
             "\x1b[33m5h ██░░░░░░ 19%\x1b[0m\n",
         )
-        self.assertEqual((widgets / "activity.txt").read_text(encoding="utf-8"), "⚡2")
+        self.assertFalse((widgets / "activity.txt").exists())
         self.assertTrue(json.loads(status_file.read_text(encoding="utf-8"))["opencode"])
         html = page.read_text(encoding="utf-8")
         self.assertIn("VibeBar", html)
@@ -170,7 +170,7 @@ class RenderTests(unittest.TestCase):
         self.assertIn("19%", html)
         self.assertIn("working: opencode, codex", html)
 
-    def test_idle_activity_file_is_empty(self) -> None:
+    def test_idle_page_shows_idle(self) -> None:
         idle = json.loads(json.dumps(STATUS))
         idle["activity"] = {
             "running": [],
@@ -178,8 +178,7 @@ class RenderTests(unittest.TestCase):
             "codex_idle_s": 9_000,
             "codex_active": False,
         }
-        widgets, _, page = self.render(idle)
-        self.assertEqual((widgets / "activity.txt").read_text(encoding="utf-8"), "")
+        _, _, page = self.render(idle)
         self.assertIn(">idle<", page.read_text(encoding="utf-8"))
 
     def test_format_reset_handles_epoch_and_iso(self) -> None:
@@ -206,7 +205,7 @@ class DaemonTests(unittest.TestCase):
             path = args.widgets / f"{spec.replace(':', '-')}.txt"
             self.assertTrue(path.is_file(), path)
             self.assertIn("%", path.read_text(encoding="utf-8"))
-        self.assertTrue((args.widgets / "activity.txt").is_file())
+        self.assertFalse((args.widgets / "activity.txt").exists())
         self.assertTrue(args.status.is_file())
         self.assertTrue(args.page.is_file())
 
