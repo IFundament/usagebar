@@ -167,7 +167,14 @@ def collect_opencode(cfg: dict[str, Any], demo: bool = False) -> dict[str, Any]:
     try:
         payload = get_json(url, str(token), float(section.get("timeout", 8)))
     except urllib.error.HTTPError as exc:
-        return {"state": "http_error", "code": exc.code}
+        detail = ""
+        try:
+            body = exc.read().decode("utf-8", errors="replace")
+            payload = json.loads(body)
+            detail = (payload.get("error") or {}).get("message") or body[:200]
+        except (ValueError, AttributeError):
+            detail = ""
+        return {"state": "http_error", "code": exc.code, "error": detail}
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         return {"state": "error", "error": f"{type(exc).__name__}: {exc}"}
     except json.JSONDecodeError:
